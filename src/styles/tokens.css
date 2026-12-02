@@ -1,0 +1,149 @@
+/* 设计令牌
+   唯一的颜色/字阶/缓动来源。页面里不要硬编码这些值。
+   取色依据是 Blender 实景渲染：暖木与铜灯、冷蓝窗、近黑顶棚、米白纸墙。 */
+
+:root {
+  /* ── 幕语域 · 墨 ───────────────────────────── */
+  --ink-950: #07080a;
+  --ink-900: #0c0e11;
+  --ink-850: #11151a;
+  --ink-800: #171c22;
+  --ink-700: #222932;
+  --ink-600: #2f3842;
+
+  /* ── 幕语域 · 光 ───────────────────────────── */
+  --brass-300: #f2dcb3;
+  --brass-400: #e6c48c;
+  --brass-500: #cfa45e;
+  --brass-700: #8a6632;
+  --ember-400: #ffa868;
+
+  /* ── 幕语域 · 冷对位（蓝窗与蓝色追光）─────────── */
+  --glass-300: #9cc4df;
+  --glass-400: #6ca2c6;
+  --glass-600: #35668c;
+  --glass-900: #16293a;
+
+  /* ── 文字 ─────────────────────────────────── */
+  --t1: #f4eadb;
+  --t2: #bfb3a1;
+  --t3: #8a8273;
+
+  /* ── 纸语域 ───────────────────────────────── */
+  --paper-50: #fbf4e8;
+  --paper-100: #f3e7d3;
+  --paper-200: #e6d5bb;
+  --paper-400: #c4ae8c;
+  --paper-ink: #2b2a28;
+  --shutter: #5b8aa6;
+  --ginkgo: #e8b94a;
+  --seal: #b5443a;
+
+  /* ── 分区色（A/B/C 座位区，两种语域通用）──────── */
+  --zone-a: #d8a08e;
+  --zone-b: #d9b778;
+  --zone-c: #7fa8a4;
+
+  /* ── 线与面 ───────────────────────────────── */
+  --hair: rgb(255 255 255 / 0.09);
+  --hair-strong: rgb(255 255 255 / 0.16);
+  --hair-paper: rgb(43 42 40 / 0.14);
+  --veil: rgb(7 8 10 / 0.72);
+
+  /* ── 辉光（只用于 box-shadow / filter，不作文字色）── */
+  --glow-brass: 0 0 0 1px rgb(230 196 140 / 0.34), 0 8px 34px -8px rgb(230 196 140 / 0.38);
+  --glow-soft: 0 18px 60px -22px rgb(0 0 0 / 0.9);
+
+  /* ── 字体 ─────────────────────────────────── */
+  --font-display: "Source Han Serif SC", "Noto Serif SC", "STSong", "Songti SC", SimSun, serif;
+  --font-latin: Georgia, "Times New Roman", serif;
+  --font-ui: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --font-num: Georgia, "SF Mono", ui-monospace, monospace;
+
+  /* ── 字阶 ─────────────────────────────────── */
+  --fs-hero: clamp(56px, 9vw, 148px);
+  --fs-d1: clamp(34px, 4.4vw, 68px);
+  --fs-d2: clamp(26px, 2.8vw, 42px);
+  --fs-d3: clamp(20px, 2vw, 28px);
+  --fs-body: 15px;
+  --fs-sm: 13px;
+  --fs-label: 11px;
+
+  --ls-hero: 0.06em;
+  --ls-d1: 0.1em;
+  --ls-d2: 0.12em;
+  --ls-d3: 0.14em;
+  --ls-label: 0.22em;
+
+  --lh-body: 1.95;
+  --lh-sm: 1.85;
+
+  /* ── 栅格与留白（8px 基准）──────────────────── */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+  --s8: 64px;
+  --s9: 96px;
+  --gutter: clamp(20px, 5vw, 72px);
+  --section-y: clamp(48px, 9vh, 128px);
+  --maxw: 1280px;
+
+  /* ── 缓动 ─────────────────────────────────── */
+  --e-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --e-io: cubic-bezier(0.65, 0, 0.35, 1);
+  --e-soft: cubic-bezier(0.33, 1, 0.68, 1);
+  --e-pop: cubic-bezier(0.34, 1.4, 0.64, 1);
+
+  /* ── 时长 ─────────────────────────────────── */
+  --d1: 0.18s;
+  --d2: 0.32s;
+  --d3: 0.56s;
+  --d4: 0.9s;
+  --d-curtain: 1.15s;
+
+  /* ── 层级 ─────────────────────────────────── */
+  --z-scene: 0;
+  --z-content: 10;
+  --z-rail: 40;
+  --z-ticket: 45;
+  --z-modal: 60;
+  --z-curtain: 80;
+
+  /* ── 追光指针位置（由 JS 写入）───────────────── */
+  --mx: 50%;
+  --my: 40%;
+}
+
+/* 灯下语域：小剧场内容页。
+   素材决定了它必须是深色——title.png 是米色笔刷字透明底，人像画在米黄纸上，
+   两者都是冲着深底做的，放在浅色纸面上标题会直接消失。
+   所以这里不是「浅色纸」，而是「夜里亮着灯的店内」：暖褐近黑，让画作发光。
+   挂在容器上而非 :root，两种语域可以在同一页共存。 */
+.lamp {
+  --ink-950: #0c0907;
+  --ink-900: #130f0b;
+  --ink-850: #1a1510;
+  --ink-800: #221a13;
+  --ink-700: #2e2419;
+  --ink-600: #3d2f20;
+  --hair: rgb(230 196 140 / 0.14);
+  --hair-strong: rgb(230 196 140 / 0.26);
+  --t1: #f6ead3;
+  --t2: #c9b79a;
+  --t3: #92836d;
+  --veil: rgb(12 9 7 / 0.78);
+
+  background: var(--ink-950);
+  color: var(--t1);
+}
+
+/* 纸片：灯下语域里真正的「纸」是小块的卡片、标签、票面 */
+.paper-chip {
+  background: var(--paper-100);
+  color: var(--paper-ink);
+  border: 1px solid var(--paper-400);
+}

@@ -1,0 +1,307 @@
+/* 动效层：关键帧、入场、转场。只动 transform / opacity / filter。 */
+
+/* ── 1. 落光 Lightfall ─────────────────────────
+   所有区块的统一入场。v-reveal 指令切换 data-reveal。 */
+
+[data-reveal] {
+  opacity: 0;
+  transform: translate3d(0, 18px, 0);
+  filter: blur(10px);
+  transition:
+    opacity var(--d4) var(--e-out),
+    transform var(--d4) var(--e-out),
+    filter var(--d4) var(--e-out);
+  transition-delay: calc(var(--i, 0) * 60ms);
+  will-change: transform, opacity, filter;
+}
+
+[data-reveal="in"] {
+  opacity: 1;
+  transform: none;
+  filter: none;
+}
+
+/* 动画结束后摘掉 will-change，别让合成层一直挂着 */
+[data-reveal="done"] {
+  opacity: 1;
+  transform: none;
+  filter: none;
+  will-change: auto;
+}
+
+/* 横向落光：用在左右分栏、票根条 */
+[data-reveal="pending"].from-left {
+  transform: translate3d(-22px, 0, 0);
+}
+
+[data-reveal="pending"].from-right {
+  transform: translate3d(22px, 0, 0);
+}
+
+/* ── 2. 幕布擦除 Curtain wipe ───────────────────
+   路由切换：暗幕合拢 → 换内容 → 一道铜色光带下扫带出新页。 */
+
+.curtain {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-curtain);
+  pointer-events: none;
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+}
+
+.curtain-panel {
+  background: linear-gradient(var(--ink-950), var(--ink-900));
+  transform: scaleY(0);
+  will-change: transform;
+}
+
+.curtain-panel:first-child {
+  transform-origin: top;
+}
+
+.curtain-panel:last-child {
+  transform-origin: bottom;
+}
+
+.curtain[data-phase="closing"] {
+  pointer-events: all;
+}
+
+.curtain[data-phase="closing"] .curtain-panel {
+  transform: scaleY(1);
+  transition: transform 0.42s var(--e-io);
+}
+
+.curtain[data-phase="closed"] {
+  pointer-events: all;
+}
+
+.curtain[data-phase="closed"] .curtain-panel {
+  transform: scaleY(1);
+}
+
+.curtain[data-phase="opening"] .curtain-panel {
+  transform: scaleY(0);
+  transition: transform 0.72s var(--e-out);
+}
+
+/* 光带：合拢到位的瞬间横扫一次 */
+.curtain-beam {
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--brass-400), transparent);
+  opacity: 0;
+  box-shadow: 0 0 26px 4px rgb(230 196 140 / 0.5);
+}
+
+.curtain[data-phase="opening"] .curtain-beam {
+  animation: beam-sweep 0.72s var(--e-out);
+}
+
+@keyframes beam-sweep {
+  0% {
+    opacity: 0;
+    transform: scaleX(0.2);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(1.1);
+  }
+}
+
+/* ── 3. 磁吸与辉光 ─────────────────────────────── */
+
+.magnetic {
+  transition: transform var(--d2) var(--e-soft);
+  will-change: transform;
+}
+
+/* 辉光环：hover 时从按钮边缘长出来 */
+.glow-ring {
+  position: relative;
+  isolation: isolate;
+}
+
+.glow-ring::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border-radius: inherit;
+  opacity: 0;
+  transform: scale(0.94);
+  box-shadow: var(--glow-brass);
+  transition:
+    opacity var(--d2) var(--e-soft),
+    transform var(--d2) var(--e-pop);
+}
+
+.glow-ring:hover::after,
+.glow-ring:focus-visible::after {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* ── 4. 座位点亮 Seat ignite ───────────────────── */
+
+.seat-mark {
+  transition:
+    transform var(--d1) var(--e-pop),
+    filter var(--d2) var(--e-soft),
+    opacity var(--d2) var(--e-soft);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.seat-mark:hover,
+.seat-mark:focus-visible {
+  transform: scale(1.45);
+  filter: drop-shadow(0 0 7px rgb(230 196 140 / 0.9));
+}
+
+.seat-mark[data-chosen="true"] {
+  transform: scale(1.5);
+  filter: drop-shadow(0 0 10px rgb(230 196 140 / 1));
+}
+
+/* 选中后其余座位压暗，把注意力收到一个点上 */
+.seat-plan[data-has-choice="true"] .seat-mark:not([data-chosen="true"]) {
+  opacity: 0.38;
+}
+
+/* ── 5. 票根 Ticket stub ───────────────────────── */
+
+@keyframes stub-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 100%, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.ticket-bar {
+  animation: stub-in var(--d3) var(--e-out) both;
+}
+
+/* 换座时座号翻一下，让变化被看见 */
+@keyframes stub-flip {
+  0% {
+    transform: translate3d(0, 0, 0) rotateX(0);
+  }
+  45% {
+    transform: translate3d(0, -4px, 0) rotateX(72deg);
+    opacity: 0.25;
+  }
+  100% {
+    transform: translate3d(0, 0, 0) rotateX(0);
+  }
+}
+
+.stub-flip {
+  animation: stub-flip var(--d3) var(--e-io);
+}
+
+/* ── 6. 银杏飘落（仅纸语域）────────────────────── */
+
+@keyframes ginkgo-drift {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -8vh, 0) rotate(0deg);
+  }
+  8% {
+    opacity: 0.85;
+  }
+  92% {
+    opacity: 0.6;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--drift, 8vw), 104vh, 0) rotate(320deg);
+  }
+}
+
+.ginkgo {
+  position: fixed;
+  top: 0;
+  z-index: 2;
+  pointer-events: none;
+  width: 14px;
+  height: 14px;
+  color: var(--ginkgo);
+  animation: ginkgo-drift var(--dur, 17s) linear infinite;
+  animation-delay: var(--lag, 0s);
+}
+
+/* ── 7. 载入 ───────────────────────────────────── */
+
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.breathe {
+  animation: breathe 2.4s var(--e-soft) infinite;
+}
+
+@keyframes draw-line {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.progress-line {
+  transform-origin: left;
+  transition: transform var(--d3) var(--e-soft);
+}
+
+/* ── 8. 三维场景淡入 ───────────────────────────── */
+
+.scene-fade {
+  transition: opacity var(--d4) var(--e-soft);
+}
+
+/* ── 降级 ───────────────────────────────────────
+   动效全部收掉，但保留最终可见状态——不能把内容留在
+   opacity:0 上，否则减少动态的用户什么都看不到。 */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  [data-reveal] {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+
+  .ginkgo {
+    display: none;
+  }
+
+  .seat-mark:hover {
+    transform: none;
+  }
+}
