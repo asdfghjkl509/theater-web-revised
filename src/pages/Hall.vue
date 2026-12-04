@@ -4,10 +4,28 @@
 import { reactive, ref, computed, onMounted, onBeforeUnmount, shallowRef } from 'vue';
 import { createTheater } from '../theater';
 import { describeSeat } from '../seats';
-import { go } from '../router';
+import { go, backTo } from '../router';
 import SectionHead from '../components/SectionHead.vue';
 import TicketBar from '../components/TicketBar.vue';
 import LightButton from '../components/LightButton.vue';
+import GrandEntrance from '../components/GrandEntrance.vue';
+import StageSnow from '../components/StageSnow.vue';
+import { entranceAsset, entranceQuote } from '../grandEntrance';
+
+const props = defineProps({ grandEntrance: Boolean });
+const showEntrance = ref(props.grandEntrance);
+const replaying = ref(false);
+
+function replayEntrance() {
+  replaying.value = true;
+  showEntrance.value = true;
+}
+
+function closeEntrance() {
+  showEntrance.value = false;
+  replaying.value = false;
+}
+const backdrop = { '--stage-image': 'url(' + entranceAsset('stage') + ')' };
 
 const host = ref();
 const plan = ref();
@@ -15,6 +33,9 @@ const theater = shallowRef(null);
 const pickedId = ref('');
 const hovered = ref('');
 const panel = ref('');
+const initializing = ref(false);
+let active = true;
+let seatRequest = 0;
 
 const ui = reactive({
   state: 'MAP_LOADING',
@@ -27,12 +48,6 @@ const ui = reactive({
   lowQuality: false,
   context: { theaterId: 'main', seatId: null, cameraPresetId: 'seat-eye', roomId: null, viewMode: 'selection' },
 });
-
-const modules = [
-  { title: '人物与故事', sub: '戏剧舞台沉浸馆', body: '走进辛吉路的画材店，认识三位角色，浏览座位与观演视角。', to: '/shop' },
-  { title: '旋律与共鸣', sub: '音乐声场沉浸馆', body: '倾听器乐、声乐与舞台音乐。音乐作品库尚未接入，当前不会自动播放音频。' },
-  { title: '精选展演', sub: '与一场好戏相遇', body: '精选展演将汇集不同门类的艺术作品。当前已完成剧场入席体验，展演内容待接入。' },
-];
 
 const settings = ref(false);
 const extras = [
@@ -73,21 +88,35 @@ async function loadMap() {
 }
 
 async function enter() {
-  if (!pickedId.value) return;
+  if (!pickedId.value || initializing.value) return;
+  const request = ++seatRequest;
   ui.error = '';
   ui.state = 'LOADING';
   try {
-    if (!theater.value) theater.value = await createTheater(host.value, ui);
+    if (!theater.value) {
+      initializing.value = true;
+      const instance = await createTheater(host.value, ui);
+      if (!active || request !== seatRequest) {
+        instance.dispose();
+        if (active) ui.state = 'MAP';
+        return;
+      }
+      theater.value = instance;
+    }
     theater.value.reset();
     theater.value.select(pickedId.value);
   } catch (e) {
+    if (!active || request !== seatRequest) return;
     console.error(e);
     ui.error = '三维剧场加载失败，请重试或返回座位图。';
     ui.state = 'MAP';
+  } finally {
+    initializing.value = false;
   }
 }
 
 function backToMap() {
+  seatRequest++;
   const label = ui.selected;
   theater.value?.reset();
   ui.selected = label;
@@ -96,13 +125,16 @@ function backToMap() {
 }
 
 onMounted(loadMap);
-onBeforeUnmount(() => theater.value?.dispose());
+onBeforeUnmount(() => { active = false; theater.value?.dispose(); });
 
 const onMap = computed(() => ui.state === 'MAP');
 </script>
 
 <template>
   <div class="hall" :data-state="ui.state">
+    <div v-if="onMap" class="map-background" :style="backdrop" aria-hidden="true">
+      <StageSnow v-if="!showEntrance" />
+    </div>
     <div
       ref="host"
       class="scene scene-fade"
@@ -112,18 +144,10 @@ const onMap = computed(() => ui.state === 'MAP');
     <div v-if="!onMap" class="edge-vignette" aria-hidden="true"></div>
 
     <!-- ── 选座 ───────────────────────────────── -->
-    <div v-if="onMap" class="atlas">
-      <aside class="curtain-side" aria-hidden="true">
-        <div class="curtain-art"></div>
-        <div class="overture">
-          <em class="t-latin" lang="en">Overture</em>
-          <h1 class="t-d1">入席</h1>
-          <p class="t-sm">选定座位，从你的视角看向舞台。</p>
-        </div>
-      </aside>
-
+    <div v-if="onMap" class="atlas" :class="{ 'map-ready': !showEntrance }" :inert="showEntrance">
       <section class="picker">
-        <SectionHead title="选择席位" latin="Seating plan" />
+        <SectionHead title="选择席位" latin="Seating plan" align="center" />
+        <button class="replay-entrance" type="button" @click="replayEntrance">重播动画</button>
 
         <p v-if="ui.error" class="err t-body">
           {{ ui.error }}
@@ -173,7 +197,15 @@ const onMap = computed(() => ui.state === 'MAP');
           </p>
           <p class="pan t-sm">左右滑动座位图可查看两侧楼座。</p>
         </template>
+        <div class="map-actions">
+          <p role="status">{{ picked?.label || '请选择一个席位' }}</p>
+          <div class="map-buttons">
+            <LightButton variant="quiet" @click="backTo('/venues')">返回剧场选择</LightButton>
+            <LightButton variant="solid" :disabled="!pickedId || initializing" @click="enter">确认席位</LightButton>
+          </div>
+        </div>
       </section>
+      <p class="map-quote">{{ entranceQuote }}</p>
     </div>
 
     <!-- ── 载入 ───────────────────────────────── -->
@@ -183,12 +215,15 @@ const onMap = computed(() => ui.state === 'MAP');
         <i class="progress-line" :style="{ transform: `scaleX(${ui.progress / 100})` }"></i>
       </div>
       <small class="t-sm">{{ ui.progress }}% · 加载剧场</small>
+      <LightButton v-if="ui.state === 'LOADING'" @click="backToMap">返回选座</LightButton>
+      <LightButton v-else @click="backTo('/venues')">返回剧场选择</LightButton>
     </div>
 
     <!-- ── 入席中 ─────────────────────────────── -->
     <div v-if="ui.state === 'CAMERA_TRANSITION'" class="travel">
       <span class="t-label">正在入席</span>
       <strong class="t-d3">{{ ui.selected }}</strong>
+      <LightButton @click="backToMap">返回选座</LightButton>
     </div>
 
     <!-- ── 开场 ───────────────────────────────── -->
@@ -196,20 +231,10 @@ const onMap = computed(() => ui.state === 'MAP');
       <LightButton variant="quiet" @click="theater?.skip()">跳过开场</LightButton>
     </div>
 
-    <!-- ── 落座后 ─────────────────────────────── -->
-    <section v-if="ui.state === 'MODULE_READY'" class="portals">
-      <button
-        v-for="(m, i) in modules"
-        :key="m.title"
-        class="portal"
-        :style="{ '--i': i }"
-        @click="m.to ? go(m.to) : (panel = m.title)"
-      >
-        <small class="t-label">{{ m.sub }}</small>
-        <strong class="t-d3">{{ m.title }}</strong>
-        <span>{{ m.to ? '前往 ↗' : '了解 ↗' }}</span>
-      </button>
-    </section>
+    <div v-if="ui.state === 'MODULE_READY'" class="seat-look">
+      <span>拖动环看</span>
+      <LightButton variant="quiet" @click="theater?.lookAtStage()">看向舞台</LightButton>
+    </div>
 
     <!-- ── 模块说明 ───────────────────────────── -->
     <div
@@ -224,7 +249,7 @@ const onMap = computed(() => ui.state === 'MAP');
       <article>
         <button class="close" autofocus @click="panel = ''">关闭 ×</button>
         <h2 class="t-d2">{{ panel }}</h2>
-        <p class="t-body">{{ [...modules, ...extras].find((m) => m.title === panel)?.body }}</p>
+        <p class="t-body">{{ extras.find((m) => m.title === panel)?.body }}</p>
         <LightButton @click="panel = ''">返回剧场</LightButton>
       </article>
     </div>
@@ -236,27 +261,21 @@ const onMap = computed(() => ui.state === 'MAP');
       <LightButton v-for="m in extras" :key="m.title" @click="settings = false; m.to ? go(m.to) : (panel = m.title)">{{ m.title }}</LightButton>
     </aside>
     <TicketBar
-      v-if="onMap || ui.state === 'MODULE_READY'"
+      v-if="ui.state === 'MODULE_READY'"
       :seat="picked"
       :total="ui.seats.length"
       hint="请选择一个席位"
     >
-      <template v-if="onMap">
-        <LightButton variant="quiet" @click="go('/')">返回首页</LightButton>
-        <LightButton variant="solid" :disabled="!pickedId" @click="enter">
-          确认席位 · 进入剧院
-          <template #trail>↗</template>
-        </LightButton>
-      </template>
-      <template v-else>
-        <LightButton :aria-expanded="settings" @click="settings = !settings">探索与设置</LightButton><LightButton @click="settings = false; backToMap()">重新选座</LightButton>
-      </template>
+      <LightButton :aria-expanded="settings" @click="settings = !settings">探索与设置</LightButton><LightButton @click="settings = false; backToMap()">返回选座</LightButton>
     </TicketBar>
+    <Transition name="entrance">
+      <GrandEntrance v-if="showEntrance" :back-label="replaying ? '返回选座' : '返回剧场选择'" @complete="closeEntrance" @back="replaying ? closeEntrance() : backTo('/venues')" />
+    </Transition>
   </div>
 </template>
 
 <style scoped>
-.hall-settings { position: absolute; z-index: 6; right: var(--gutter); top: 70px; display: grid; gap: var(--s3); background: var(--ink-950); border: 1px solid var(--hair); padding: var(--s4); }
+.hall-settings { position: absolute; z-index: 6; right: var(--gutter); top: 120px; display: grid; gap: var(--s3); background: var(--ink-950); border: 1px solid var(--hair); padding: var(--s4); }
 .hall {
   position: fixed;
   inset: 0;
@@ -289,34 +308,38 @@ const onMap = computed(() => ui.state === 'MAP');
 /* ── 选座版面 ───────────────────────────────── */
 .atlas {
   position: absolute;
-  inset: 0 0 96px;
-  display: grid;
-  grid-template-columns: 34% minmax(0, 1fr);
+  inset: 0;
   overflow: auto;
+  padding: clamp(61px, 9vh, 90px) var(--gutter) var(--s4);
+  opacity: 0;
 }
 
-.curtain-side {
-  position: relative;
-  border-right: 1px solid var(--hair);
-  overflow: hidden;
-}
-
-.curtain-art {
+.map-background {
   position: absolute;
   inset: 0;
-  background:
-    linear-gradient(0deg, rgb(12 14 17 / 0.85), transparent 58%),
-    url('/assets/velvet.webp') center / cover;
+  overflow: hidden;
 }
-
-.overture {
+.map-background::before {
+  content: '';
   position: absolute;
-  inset: auto 8% 10% 12%;
+  inset: 0;
+  transform: scale(1.06);
+  background: linear-gradient(#05080965, #0508099c), var(--stage-image) center / cover;
+}
+@media (orientation: portrait) {
+  .map-background::before { inset: 7.3% 0 auto; height: 74%; mask-image: linear-gradient(transparent, #000 15%, #000 78%, transparent); }
 }
 
-.overture h1 {
-  margin: 14px 0 18px;
-  color: var(--t1);
+.map-ready { opacity: 1; }
+.replay-entrance { align-self: center; color: var(--brass-400); padding: 4px 12px; font-size: var(--fs-sm); border: 1px solid var(--hair-strong); border-radius: 4px; }
+.replay-entrance:hover, .replay-entrance:focus-visible { border-color: currentColor; }
+.map-ready { animation: reveal-map .7s .13s both; }
+.entrance-leave-active { transition: opacity .62s ease; }
+.entrance-leave-to { opacity: 0; }
+@keyframes reveal-map { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .map-ready { animation: none; }
+  .entrance-leave-active { transition: none; }
 }
 
 .picker {
@@ -324,14 +347,22 @@ const onMap = computed(() => ui.state === 'MAP');
   flex-direction: column;
   justify-content: center;
   min-width: 0;
-  padding: 88px var(--gutter) var(--s7);
+  max-width: 1010px;
+  margin-inline: auto;
+  padding: clamp(14px, 3vh, 30px) clamp(18px, 4vw, 46px) clamp(14px, 2.5vh, 25px);
+  border: 1px solid #f9e5b44d;
+  border-radius: 18px;
+  background: linear-gradient(155deg, #d2dfd224, #101a19a3 52%, #0a1113bd);
+  backdrop-filter: blur(13px) saturate(.88);
+  box-shadow: 0 18px 58px #02050780, inset 0 1px #fff1cc26;
 }
 
 .legend {
   display: flex;
+  justify-content: center;
   flex-wrap: wrap;
   gap: clamp(10px, 2vw, 32px);
-  padding-top: var(--s5);
+  padding-top: var(--s2);
 }
 
 .lg {
@@ -366,14 +397,14 @@ const onMap = computed(() => ui.state === 'MAP');
 }
 
 .plan-scroll {
-  margin: clamp(20px, 5vh, 64px) 0 10px;
+  margin: clamp(14px, 2.4vh, 24px) 0 7px;
   overflow-x: auto;
 }
 
 .plan-scroll svg {
   display: block;
   width: 100%;
-  max-height: 50vh;
+  max-height: 42vh;
 }
 
 .stage-lip {
@@ -418,7 +449,25 @@ const onMap = computed(() => ui.state === 'MAP');
 
 .hint,
 .pan {
-  color: var(--t3);
+  color: var(--t2);
+  text-align: center;
+}
+
+.map-actions, .map-buttons { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.map-actions { justify-content: space-between; border-top: 1px solid var(--hair); margin-top: 12px; padding-top: 10px; }
+.map-actions p { margin: 0; color: var(--t2); font-size: var(--fs-sm); }
+.map-buttons :deep(button) { min-height: 38px; padding: 7px 11px; }
+
+.map-quote {
+  margin: clamp(13px, 2vh, 24px) auto 0;
+  text-align: center;
+  white-space: pre;
+  font-family: 'Songti SC', 'Noto Serif CJK SC', SimSun, serif;
+  font-size: clamp(17px, 2.7vw, 32px);
+  font-weight: 600;
+  letter-spacing: .125em;
+  color: #ffe5ac;
+  text-shadow: 0 0 16px #edaa4c75, 0 2px 5px #030805;
 }
 
 .pan {
@@ -481,43 +530,20 @@ const onMap = computed(() => ui.state === 'MAP');
 }
 
 /* ── 落座后的入口 ───────────────────────────── */
-.portals {
+.seat-look {
   position: absolute;
-  inset: auto 8% 128px;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: var(--s4);
-}
-
-.portal {
-  display: grid;
-  gap: 10px;
-  text-align: left;
-  padding: var(--s5);
-  background: color-mix(in srgb, var(--ink-850) 72%, transparent);
-  backdrop-filter: blur(14px);
-  border-top: 1px solid var(--hair-strong);
-  animation: arrive var(--d4) var(--e-out) both;
-  animation-delay: calc(var(--i) * 0.11s);
-  transition: transform var(--d2) var(--e-soft), background-color var(--d2) var(--e-soft);
-}
-
-.portal:hover {
-  transform: translateY(-4px);
-  background: color-mix(in srgb, var(--ink-800) 86%, transparent);
-}
-
-.portal span {
+  top: 72px;
+  right: var(--gutter);
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  color: var(--t2);
   font-size: var(--fs-sm);
-  color: var(--brass-400);
-  letter-spacing: 0.14em;
+  pointer-events: none;
 }
 
-@keyframes arrive {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
+.seat-look button {
+  pointer-events: auto;
 }
 
 /* ── 模块弹层 ───────────────────────────────── */
@@ -554,19 +580,9 @@ article {
 
 /* ── 响应式 ─────────────────────────────────── */
 @media (max-width: 860px) {
-  .atlas {
-    grid-template-columns: 1fr;
-  }
-  .curtain-side {
-    height: clamp(160px, 24vh, 240px);
-    border-right: 0;
-    border-bottom: 1px solid var(--hair);
-  }
-  .overture {
-    inset: auto 6% 12% 6%;
-  }
+  .atlas { padding-inline: 12px; }
   .picker {
-    padding: var(--s6) var(--s4) var(--s7);
+    padding-inline: 12px;
   }
   .plan-scroll svg {
     min-width: 660px;
@@ -575,14 +591,10 @@ article {
   .pan {
     display: block;
   }
-  .portals {
-    inset: auto 4% 132px;
-    grid-template-columns: 1fr;
-    gap: var(--s2);
-  }
-  .portal {
-    padding: var(--s4);
-  }
+}
+@media (max-width: 520px) {
+  .plan-scroll svg { min-width: 580px; }
+  .map-actions { justify-content: center; }
 }
 </style>
 

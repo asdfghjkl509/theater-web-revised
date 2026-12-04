@@ -15,6 +15,7 @@ function parse(hash) {
   const seg = path.split('/').filter(Boolean);
 
   if (seg.length === 0) return { name: 'home', path, params: {} };
+  if (['/experiences', '/venues', '/music'].includes(path)) return { name: 'home', path, params: {} };
   if (seg[0] === 'hall') return { name: 'hall', path, params: {} };
   if (seg[0] === 'shop') {
     if (seg[1] === 'hall') return { name: 'shop-hall', path, params: {} };
@@ -30,8 +31,7 @@ const current = ref(parse(location.hash));
 const curtain = ref('idle'); // idle | closing | closed | opening
 
 window.addEventListener('hashchange', () => {
-  // 幕布转场期间由 go() 自己推进，别重复触发
-  if (curtain.value === 'idle') current.value = parse(location.hash);
+  if (curtain.value !== 'closing') current.value = parse(location.hash);
 });
 
 export const route = readonly(current);
@@ -50,24 +50,31 @@ export function replace(to) {
   current.value = parse(target);
 }
 
-export async function go(to, { animateSeat = false } = {}) {
-  const target = to.startsWith('#') ? to : '#' + to;
-  if (target === (location.hash || '#/')) return;
+export function backTo(path) {
+  if (curtain.value === 'closing') return;
+  if (history.state?.previousPath === path) history.back();
+  else replace(path);
+}
 
-  if (REDUCED.matches) {
-    history.pushState(null, '', target);
-    current.value = { ...parse(target), animateSeat };
+export async function go(to, { animateSeat = false, grandEntrance = false } = {}) {
+  const target = to.startsWith('#') ? to : '#' + to;
+  if (navigating || target === (location.hash || '#/')) return;
+  const previousPath = current.value.path;
+  const sameHome = current.value.name === 'home' && parse(target).name === 'home';
+
+  if (REDUCED.matches || grandEntrance || sameHome) {
+    history.pushState({ previousPath }, '', target);
+    current.value = { ...parse(target), animateSeat, grandEntrance: grandEntrance && !REDUCED.matches };
     return;
   }
 
-  if (navigating) return;
   navigating = true;
 
   curtain.value = 'closing';
   await wait(420);
   curtain.value = 'closed';
 
-  history.pushState(null, '', target);
+  history.pushState({ previousPath }, '', target);
   current.value = { ...parse(target), animateSeat };
   window.scrollTo({ top: 0, behavior: 'instant' });
 
@@ -87,6 +94,7 @@ export const crumbs = computed(() => {
   if (n === 'home') return [];
   if (n === 'hall') return [{ label: '大剧场', to: '/hall' }];
   const base = [{ label: '小剧场', to: '/shop' }];
+  if (n === 'shop' && current.value.path === '/shop/admission') return [...base, { label: '入席' }];
   if (n === 'shop') return base;
   if (n === 'shop-hall') return [...base, { label: '厅内选座', to: '/shop/hall' }];
   if (n === 'shop-seat') {

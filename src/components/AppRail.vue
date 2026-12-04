@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount } from 'vue';
-import { crumbs, go, route } from '../router';
+import { crumbs, go } from '../router';
 
 const shrunk = ref(false);
 function onScroll() {
@@ -38,20 +38,6 @@ onBeforeUnmount(() => window.removeEventListener('scroll', onScroll));
     </nav>
 
     <div class="actions">
-      <a
-        v-if="route.name === 'home'"
-        class="lnk"
-        href="#/shop"
-        @click.prevent="go('/shop')"
-        >小剧场</a
-      >
-      <a
-        v-if="route.name === 'home'"
-        class="lnk"
-        href="#/hall"
-        @click.prevent="go('/hall')"
-        >大剧场</a
-      >
       <slot />
     </div>
   </header>

@@ -2,7 +2,9 @@
 /* 小剧场 · 辛吉路的画材店。灯下语域：暖褐近黑的底，让米色笔刷标题与水彩人像发光。 */
 import { ref, computed, onMounted } from 'vue';
 import { loadSeats, ZONES } from '../seatData';
-import { go } from '../router';
+import { go, route, backTo } from '../router';
+
+const admissionOnly = computed(() => route.value.path === '/shop/admission');
 import SectionHead from '../components/SectionHead.vue';
 import SeatPlan from '../components/SeatPlan.vue';
 import TicketBar from '../components/TicketBar.vue';
@@ -45,6 +47,8 @@ const chosen = ref(null);
 onMounted(async () => {
   try {
     planData.value = await loadSeats();
+    const previousSeat = history.state?.shopSeat;
+    if (previousSeat) chosen.value = planData.value.seats.find(seat => seat.id === previousSeat) ?? null;
   } catch (e) {
     console.error(e);
     planError.value = '座位图数据加载失败。';
@@ -53,6 +57,7 @@ onMounted(async () => {
 
 function enterSeat() {
   if (!chosen.value) return;
+  history.replaceState({ ...history.state, shopSeat: chosen.value.id }, '');
   go(`/shop/seat/${encodeURIComponent(chosen.value.id)}`, { animateSeat: true });
 }
 
@@ -72,7 +77,9 @@ const leaves = Array.from({ length: 5 }, (_, i) => ({
 </script>
 
 <template>
-  <div class="lamp grain shop">
+  <div class="lamp grain shop" :class="{ admission: admissionOnly }">
+    <LightButton v-if="!admissionOnly" class="shop-back" variant="quiet" @click="backTo('/experiences')">返回体验选择</LightButton>
+    <template v-if="!admissionOnly">
     <!-- 银杏飘落 -->
     <svg
       v-for="(l, i) in leaves"
@@ -153,9 +160,12 @@ const leaves = Array.from({ length: 5 }, (_, i) => ({
       </div>
     </section>
 
+    </template>
+
     <!-- ── 座位图 ─────────────────────────────── -->
     <section id="plan" class="wrap section plan-sec">
-      <SectionHead title="剧场座位图" latin="Seating plan">
+      <LightButton v-if="admissionOnly" variant="quiet" @click="backTo('/venues')">返回剧场选择</LightButton>
+      <SectionHead :title="admissionOnly ? '小剧场 · 入席' : '剧场座位图'" latin="Seating plan">
         <span class="t-sm count" v-if="planData">全场 {{ planData.seats.length }} 席</span>
       </SectionHead>
 
@@ -204,12 +214,15 @@ const leaves = Array.from({ length: 5 }, (_, i) => ({
 </template>
 
 <style scoped>
+.shop-back { position: fixed; right: var(--gutter); top: 64px; z-index: var(--z-rail); }
 .shop {
   min-height: 100dvh;
   padding-bottom: 120px;
   position: relative;
   overflow-x: clip;
 }
+
+.admission { padding-top: 64px; }
 
 /* ── 序 ───────────────────────────────────── */
 .hero {

@@ -5,7 +5,7 @@
 import { reactive, ref, computed, onMounted, onBeforeUnmount, shallowRef, watch } from 'vue';
 import { createShopHall } from '../shop3d';
 import { loadSeats, seatLabel, ZONES } from '../seatData';
-import { go, replace } from '../router';
+import { backTo, replace } from '../router';
 import SeatPlan from '../components/SeatPlan.vue';
 import TicketBar from '../components/TicketBar.vue';
 import LightButton from '../components/LightButton.vue';
@@ -17,6 +17,8 @@ const hall = shallowRef(null);
 const planData = ref(null);
 const planOpen = ref(false);
 const settings = ref(false);
+const entryPath = history.state?.previousPath;
+const fromPlan = !!props.initialSeat && ['/shop', '/shop/admission'].includes(entryPath);
 let active = true;
 
 const ui = reactive({
@@ -54,6 +56,13 @@ function pickSeat(s) {
 function leaveSeat() {
   hall.value?.standUp();
   syncUrl('');
+}
+
+function backFromHall() {
+  settings.value = false;
+  if (fromPlan) backTo(entryPath);
+  else if (ui.selected || ['TRAVELLING', 'SEATED_SWEEP', 'SEATED'].includes(ui.state)) leaveSeat();
+  else backTo('/shop');
 }
 
 async function boot() {
@@ -110,11 +119,12 @@ onBeforeUnmount(() => { active = false; hall.value?.dispose(); });
       <p class="t-body">{{ ui.error }}</p>
       <div class="row">
         <LightButton variant="solid" @click="boot">重新加载</LightButton>
-        <LightButton @click="go('/shop')">返回小剧场</LightButton>
+        <LightButton @click="backFromHall">返回上一步</LightButton>
       </div>
     </div>
 
     <LightButton v-if="ui.state === 'INTRO'" class="intro-skip" @click="hall?.skipIntro()">跳过开场</LightButton>
+    <LightButton v-if="['LOADING', 'INTRO', 'TRAVELLING', 'SEATED_SWEEP'].includes(ui.state)" class="step-back" variant="quiet" @click="backFromHall">返回上一步</LightButton>
 
     <!-- 悬停提示 -->
     <transition name="fade">
@@ -184,9 +194,9 @@ onBeforeUnmount(() => { active = false; hall.value?.dispose(); });
     >
       <template v-if="ui.state === 'SEATED'">
         <LightButton @click="hall?.lookAtStage()">看向舞台</LightButton>
-        <LightButton @click="leaveSeat">换个座位</LightButton>
+        <LightButton @click="backFromHall">返回选座</LightButton>
       </template>
-      <LightButton v-else variant="quiet" @click="go('/shop')">返回小剧场</LightButton>
+      <LightButton v-else variant="quiet" @click="backFromHall">返回上一步</LightButton>
       <LightButton variant="quiet" :aria-expanded="settings" @click="settings = !settings">设置</LightButton>
     </TicketBar>
   </div>
@@ -201,6 +211,7 @@ onBeforeUnmount(() => { active = false; hall.value?.dispose(); });
 }
 
 .intro-skip { position: absolute; right: var(--gutter); bottom: var(--s6); }
+.step-back { position: absolute; left: var(--gutter); bottom: var(--s6); z-index: 2; }
 
 .canvas-host {
   position: absolute;

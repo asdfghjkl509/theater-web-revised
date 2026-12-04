@@ -1,12 +1,12 @@
 <script setup>
-import { computed, watch, defineAsyncComponent, h } from 'vue';
+import { computed, ref, watch, defineAsyncComponent, h } from 'vue';
 import { route } from './router';
 import AppRail from './components/AppRail.vue';
 import CurtainWipe from './components/CurtainWipe.vue';
 import Home from './pages/Home.vue';
 import Shop from './pages/Shop.vue';
 
-// 两个三维页面按需加载：首页和小剧场内容页不该为 three.js 付出首屏代价。
+// 入席页面独立加载，首页镜头由 Home 按需初始化。
 const RenderError = {
   render: () => h('section', { role: 'alert', style: 'padding: 100px var(--gutter)' }, [
     h('p', '剧场页面加载失败。'),
@@ -33,10 +33,12 @@ const page = computed(() => {
 // 三维厅内是固定满屏的，#/shop/hall 与 #/shop/seat/:id 共用同一个组件实例，
 // 只在首次进入时把席位带进去，避免换座时整个场景重建。
 const initialSeat = computed(() => route.value.name === 'shop-seat' ? route.value.params.id : '');
+const openingRun = ref(0);
+watch(() => route.value.path, (path) => { if (path === '/') openingRun.value++; });
 
 const TITLES = {
   home: '入席',
-  hall: '大剧场 · 入席',
+  hall: '大剧场 · 选座',
   shop: '辛吉路的画材店 · 小剧场',
   'shop-hall': '厅内选座 · 小剧场',
   'shop-seat': '落座视角 · 小剧场',
@@ -44,7 +46,8 @@ const TITLES = {
 
 watch(
   () => route.value,
-  ({ name: n, params }) => {
+  ({ name: n, params, path }) => {
+    if (path === '/shop/admission') { document.title = '小剧场 · 入席'; return; }
     document.title = n === 'shop-seat' ? params.id + ' · ' + TITLES[n] : TITLES[n] || TITLES.home;
   },
   { immediate: true }
@@ -54,7 +57,7 @@ watch(
 <template>
   <AppRail />
   <main>
-    <component :is="page" :initial-seat="initialSeat" :animate-seat="route.animateSeat" />
+    <component :is="page" :key="route.name === 'home' ? openingRun : undefined" :initial-seat="initialSeat" :animate-seat="route.animateSeat" v-bind="route.name === 'hall' ? { grandEntrance: route.grandEntrance } : {}" />
   </main>
   <CurtainWipe />
 </template>
