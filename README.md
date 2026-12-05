@@ -1,5 +1,7 @@
 # 剧场网页
 
+简体中文 · [English](README.en.md)
+
 ## 大剧场
 
 ![大剧场落座视角与舞台雪景](docs/media/grand-theater.webp)
