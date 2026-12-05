@@ -4,7 +4,7 @@ export const entranceQuote = '有幾多邂逅 會終生也未忘記';
 
 const flightDuration = 6500;
 const readingTime = 850;
-const lightingDuration = 1200;
+const spotlightDelay = 1150;
 const clamp = (value) => Math.max(0, Math.min(1, value));
 const mix = (a, b, t) => a + (b - a) * t;
 const smooth = (t) => t * t * (3 - 2 * t);
@@ -240,27 +240,24 @@ export function animateGrandEntrance(canvas, quote, stage, { onLighting, onSettl
     function render(now) {
       start ??= now;
       const elapsed = now - start;
-      const flightTime = elapsed - lightingDuration;
-      const progress = clamp(flightTime / flightDuration);
+      const progress = clamp(elapsed / flightDuration);
       onLighting(
-        smooth(clamp((elapsed - 320) / 760)),
-        smooth(clamp((elapsed - 730) / 1240)),
-        smooth(clamp((flightTime - flightDuration * .12) / 1500)),
+        smooth(clamp((elapsed - spotlightDelay) / 760)),
+        smooth(clamp((elapsed - spotlightDelay - 410) / 1240)),
+        smooth(clamp((elapsed - spotlightDelay - 710) / 1500)),
       );
-      const textOpacity = smooth(clamp((progress - .83) / .17));
+      const textOpacity = smooth(clamp((progress - .70) / .30));
       quote.style.setProperty('--quote-opacity', textOpacity);
       context.clearRect(0, 0, width, height);
-      if (flightTime >= 0) {
-        if (progress < 1) drawDust(progress, textOpacity);
-        context.globalAlpha = smooth(clamp(flightTime / 320));
-        drawDragonfly(progress, flightTime, sprites);
-        context.globalAlpha = 1;
-      }
+      if (progress < 1) drawDust(progress, textOpacity);
+      context.globalAlpha = smooth(clamp(elapsed / 320));
+      drawDragonfly(progress, elapsed, sprites);
+      context.globalAlpha = 1;
       if (!settled && progress === 1) {
         settled = true;
         onSettled();
       }
-      if (flightTime < flightDuration + readingTime) frame = requestAnimationFrame(render);
+      if (elapsed < flightDuration + readingTime) frame = requestAnimationFrame(render);
       else onDone();
     }
     frame = requestAnimationFrame(render);

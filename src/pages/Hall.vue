@@ -309,8 +309,11 @@ const onMap = computed(() => ui.state === 'MAP');
 .atlas {
   position: absolute;
   inset: 0;
-  overflow: auto;
-  padding: clamp(61px, 9vh, 90px) var(--gutter) var(--s4);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(4px, 1.5vh, 14px);
+  padding: clamp(48px, 8vh, 76px) var(--gutter) max(8px, env(safe-area-inset-bottom));
   opacity: 0;
 }
 
@@ -346,16 +349,21 @@ const onMap = computed(() => ui.state === 'MAP');
   display: flex;
   flex-direction: column;
   justify-content: center;
+  flex: 0 1 auto;
+  min-height: 0;
   min-width: 0;
-  max-width: 1010px;
+  width: min(100%, 1010px);
   margin-inline: auto;
-  padding: clamp(14px, 3vh, 30px) clamp(18px, 4vw, 46px) clamp(14px, 2.5vh, 25px);
+  padding: clamp(8px, 1.7vh, 20px) clamp(12px, 4vw, 46px);
   border: 1px solid #f9e5b44d;
   border-radius: 18px;
   background: linear-gradient(155deg, #d2dfd224, #101a19a3 52%, #0a1113bd);
   backdrop-filter: blur(13px) saturate(.88);
   box-shadow: 0 18px 58px #02050780, inset 0 1px #fff1cc26;
 }
+.picker > :not(.plan-scroll) { flex-shrink: 0; }
+.picker :deep(.head) { padding-bottom: 5px; gap: 0; }
+.picker :deep(.head h2) { font-size: clamp(21px, 4.8vh, 40px); }
 
 .legend {
   display: flex;
@@ -397,14 +405,19 @@ const onMap = computed(() => ui.state === 'MAP');
 }
 
 .plan-scroll {
-  margin: clamp(14px, 2.4vh, 24px) 0 7px;
+  flex: 1 1 42vh;
+  min-height: 0;
+  max-height: 42vh;
+  container-type: size;
+  margin: clamp(4px, 1vh, 10px) 0 4px;
   overflow-x: auto;
+  overflow-y: hidden;
 }
 
 .plan-scroll svg {
   display: block;
   width: 100%;
-  max-height: 42vh;
+  height: 100%;
 }
 
 .stage-lip {
@@ -449,6 +462,7 @@ const onMap = computed(() => ui.state === 'MAP');
 
 .hint,
 .pan {
+  margin: 0;
   color: var(--t2);
   text-align: center;
 }
@@ -459,7 +473,7 @@ const onMap = computed(() => ui.state === 'MAP');
 .map-buttons :deep(button) { min-height: 38px; padding: 7px 11px; }
 
 .map-quote {
-  margin: clamp(13px, 2vh, 24px) auto 0;
+  margin: 0;
   text-align: center;
   white-space: pre;
   font-family: 'Songti SC', 'Noto Serif CJK SC', SimSun, serif;
@@ -585,16 +599,39 @@ article {
     padding-inline: 12px;
   }
   .plan-scroll svg {
-    min-width: 660px;
-    max-height: none;
+    width: max(100%, 132cqh);
   }
+  .hint { display: none; }
   .pan {
     display: block;
   }
 }
 @media (max-width: 520px) {
-  .plan-scroll svg { min-width: 580px; }
   .map-actions { justify-content: center; }
+}
+@media (max-height: 540px) {
+  .atlas { padding-top: 44px; }
+  .legend { gap: 4px 10px; padding-top: 3px; }
+  .hint { display: none; }
+  .map-actions { margin-top: 3px; padding-top: 3px; }
+  .map-buttons :deep(button) { min-height: 30px; }
+}
+@media (orientation: landscape) {
+  .atlas { justify-content: center; }
+  .picker { position: relative; width: min(94%, 940px); }
+  .picker :deep(.head) { order: 2; padding-bottom: 2px; transform: translateY(-3.5vh); }
+  .picker :deep(.head h2) { font-size: clamp(20px, 3.8vh, 33px); }
+  .picker :deep(.head em) { display: none; }
+  .replay-entrance { position: absolute; top: 9px; right: 12px; }
+  .legend { padding-top: 3px; }
+  .plan-scroll svg { height: 73%; }
+  .hint, .pan { order: 3; }
+  .map-actions { order: 4; }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .replay-entrance { position: static; order: 3; }
+  .plan-scroll svg { height: 100%; }
+  .picker :deep(.head) { transform: none; }
 }
 </style>
 

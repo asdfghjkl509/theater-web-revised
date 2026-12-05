@@ -1,6 +1,7 @@
 import {describeSeat} from './seats';
 import {MAIN_HALL_DROP,STAGE_FOCUS,closeStageTop,recessMainHall,seatPose,seatPosition} from './hallGeometry';
 import {buildAuditoriumEntrances} from './auditoriumEntrances';
+import {createStageSnow} from './stageSnow3d';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
@@ -58,6 +59,7 @@ export async function createTheater(host, ui) {
   setMaterials.add(object.material);
  });
  scene.add(set);
+ const updateStageSnow=createStageSnow(set,scene);
  for(const n of ['01_EXTERIOR','02_ROOF','03_ENTRANCE','04_FOYER']){const o=model.getObjectByName(n);if(o)o.visible=false}
  model.traverse(o=>{if(o.isLight)o.visible=false});
  const map=new Map(mapping.seats.map(s=>[T.PropertyBinding.sanitizeNodeName(s.node)+':'+s.instance_id,s.seat_id]));
@@ -133,6 +135,7 @@ export async function createTheater(host, ui) {
  lights.forEach((l,i)=>l.intensity=35*Math.max(0,Math.min(1,(reveal*1.6-i*.18)))*houseLevel);ambient.intensity=reveal*.35*houseLevel;scene.environmentIntensity=reveal*.4*houseLevel;
  if(ui.state==='CAMERA_TRANSITION'){const t=Math.min(1,elapsed/transition.duration),ease=t*t*(3-2*t);entrances.setSeatDoor(transition.seat.level,transition.seat.position.x,ease);camera.position.copy(transition.curve.getPoint(ease));controls.target.copy(transition.look).lerp(stage,ease);camera.lookAt(controls.target);if(t===1)setState('STAGE_VIEW')}
  if(ui.state==='STAGE_VIEW'&&elapsed>.5)setState('MODULE_READY');
+ updateStageSnow?.(dt,canLook(),ui.reduced);
  if(!['MAP','MAP_LOADING','SEAT_SELECTION'].includes(ui.state))renderer.render(scene,camera);
  }animate();
  return {select,skip,reset,replay,lookAtStage,dispose,quality:()=>renderer.setPixelRatio(ui.lowQuality?1:Math.min(devicePixelRatio,1.5))};
