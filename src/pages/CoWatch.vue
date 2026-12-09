@@ -266,10 +266,10 @@ onUnmounted(() => {
       <a class="cw-brand" href="#/hall" @click.prevent="go('/hall')">多人实时 AI 导赏</a>
       <div v-if="state" class="cw-roomline">
         <span class="cw-live" :class="{ offline: !online }">{{ online ? '实时共赏' : '重连中' }}</span>
-        <button class="cw-code" @click="copyInvite" title="复制邀请链接">房间 <b>{{ state.code }}</b> <span>↗</span></button>
-        <button class="cw-quiet" @click="leave">离开</button>
+        <button class="stage-button cw-code" @click="copyInvite" title="复制邀请链接">房间 <b>{{ state.code }}</b> <span>↗</span></button>
+        <button class="stage-button cw-quiet" data-variant="quiet" @click="leave">离开</button>
       </div>
-      <a v-else class="cw-quiet" href="#/hall" @click.prevent="go('/hall')">返回大剧场 ↗</a>
+      <a v-else class="stage-button cw-quiet" data-variant="quiet" href="#/hall" @click.prevent="go('/hall')">返回大剧场 ↗</a>
     </header>
 
     <template v-if="!state">
@@ -280,7 +280,7 @@ onUnmounted(() => {
     <section v-else-if="work && node" class="cw-content">
       <div class="cw-heading">
         <div class="cw-title"><img :src="work.venue === 'grand' ? '/assets/grand-entrance/guide-dragonfly-flight.webp' : '/assets/shop/guide-ginkgo.png'" alt=""><div><h1>{{ work.title }}</h1></div></div>
-        <div class="cw-works" aria-label="切换剧场与作品"><button v-for="item in works" :key="item.id" :aria-pressed="item.id === work.id" :disabled="!canControl" @click="changeWork(item.id)">{{ item.venue === 'grand' ? '大剧场' : '小剧场' }} <span>{{ item.title }}</span></button></div>
+        <div class="cw-works" aria-label="切换剧场与作品"><button class="stage-button" v-for="item in works" :key="item.id" :data-venue="item.venue" :aria-pressed="item.id === work.id" :disabled="!canControl" @click="changeWork(item.id)">{{ item.venue === 'grand' ? '大剧场' : '小剧场' }} <span>{{ item.title }}</span></button></div>
       </div>
       <p v-if="status" class="cw-status cw-toast" role="status">{{ status }}</p>
       <div class="cw-grid">
@@ -294,41 +294,41 @@ onUnmounted(() => {
             </div>
             <div class="cw-stage-caption"><p class="cw-kicker">当前艺术节点</p><h2>{{ node.title }}</h2></div>
           </div>
-          <div class="cw-transport"><button class="cw-play" :disabled="!canControl" :aria-label="playing ? '暂停' : '播放'" @click="send('play', !playing)">{{ playing ? 'Ⅱ' : '▶' }}</button><time>{{ format(scrub ?? time) }}</time><input aria-label="共赏进度" type="range" min="0" :max="work.duration" step="0.1" :value="scrub ?? time" :disabled="!canControl" @input="scrub = Number($event.target.value)" @change="seek"><time>{{ format(work.duration) }}</time>
-            <button type="button" class="cw-danmaku-toggle" role="switch" aria-label="弹幕" :aria-checked="danmakuEnabled" @click="toggleDanmaku">弹幕{{ danmakuEnabled ? '开' : '关' }}</button>
+          <div class="cw-transport"><button class="stage-button cw-play" data-variant="solid" :disabled="!canControl" :aria-label="playing ? '暂停' : '播放'" @click="send('play', !playing)">{{ playing ? 'Ⅱ' : '▶' }}</button><time>{{ format(scrub ?? time) }}</time><input aria-label="共赏进度" type="range" min="0" :max="work.duration" step="0.1" :value="scrub ?? time" :disabled="!canControl" @input="scrub = Number($event.target.value)" @change="seek"><time>{{ format(work.duration) }}</time>
+            <button type="button" class="stage-button cw-danmaku-toggle" role="switch" aria-label="弹幕" :aria-checked="danmakuEnabled" @click="toggleDanmaku">弹幕{{ danmakuEnabled ? '开' : '关' }}</button>
           </div>
           <CoWatchNodes :work="work" :node="node" :control="canControl" @select="send('node', $event)" />
         </section>
 
         <aside class="cw-sidebar">
-          <div class="cw-tabs"><button :aria-pressed="tab === 'guide'" @click="tab = 'guide'">✦ AI 导赏</button><button :aria-pressed="tab === 'chat'" @click="tab = 'chat'; chatNotice = ''">共赏聊天 <span>{{ state.chat.length }}</span></button></div>
-          <div v-if="tab === 'guide'" class="cw-guide">
-            <button v-if="chatNotice" class="cw-chat-notice" @click="tab = 'chat'; chatNotice = ''">{{ chatNotice }}</button>
+          <div class="cw-tabs"><button class="stage-button" :aria-pressed="tab === 'guide'" @click="tab = 'guide'">✦ AI 导赏</button><button class="stage-button" :aria-pressed="tab === 'chat'" @click="tab = 'chat'; chatNotice = ''">共赏聊天 <span>{{ state.chat.length }}</span></button></div>
+          <div v-if="tab === 'guide'" class="cw-guide stage-enter">
+            <button v-if="chatNotice" class="stage-button cw-chat-notice" @click="tab = 'chat'; chatNotice = ''">{{ chatNotice }}</button>
             <p class="cw-kicker">{{ work.title }} / {{ node.title }}</p>
-            <div class="cw-modes"><button v-for="(label, id) in labels" :key="id" :aria-pressed="kind === id" :disabled="!online || (id === 'vision' && !still)" :title="id === 'vision' && !still ? '待补充剧照' : undefined" @click="guide(id)">{{ label }}</button></div>
+            <div class="cw-modes"><button class="stage-button" v-for="(label, id) in labels" :key="id" :aria-pressed="kind === id" :disabled="!online || (id === 'vision' && !still)" :title="id === 'vision' && !still ? '待补充剧照' : undefined" @click="guide(id)">{{ label }}</button></div>
             <div v-if="kind === 'vision' && still" class="cw-still"><img :src="still.image" :alt="still.label"><span>{{ still.label }}</span></div>
             <div class="cw-answer" aria-live="polite" :aria-busy="loading">
               <p v-if="loading" class="cw-muted">正在读取当前节点的作品资料…</p>
               <template v-else-if="answer"><p>{{ correctedText || answer.text }}</p><small v-if="answer.notice && !correctedText">{{ answer.notice }}</small></template>
               <p v-else-if="guideError" role="alert">{{ guideError }}</p><p v-else>{{ node.brief }}</p>
             </div>
-            <div class="cw-guide-actions"><button :class="{ selected: depth === 'brief' }" :disabled="!online" @click="guide(kind, 'brief')">简要了解</button><button :class="{ selected: depth === 'detail' }" :disabled="!online" @click="guide(kind, 'detail')">进一步了解</button><button v-if="answer" :disabled="!online" @click="send('share', answer.id)">分享给房间 ↗</button></div>
+            <div class="cw-guide-actions"><button class="stage-button" :aria-pressed="depth === 'brief'" :disabled="!online" @click="guide(kind, 'brief')">简要了解</button><button class="stage-button" :aria-pressed="depth === 'detail'" :disabled="!online" @click="guide(kind, 'detail')">进一步了解</button><button class="stage-button" v-if="answer" :disabled="!online" @click="send('share', answer.id)">分享给房间 ↗</button></div>
             <details v-if="answer && online" :key="answer.id" class="cw-correction">
               <summary>纠错</summary>
               <div class="cw-guide-actions">
-                <button :aria-pressed="correctionMode === 'report'" @click="correctionMode = 'report'">告知主持</button>
-                <button :aria-pressed="correctionMode === 'correction'" @click="correctionMode = 'correction'">自己更正</button>
+                <button class="stage-button" :aria-pressed="correctionMode === 'report'" @click="correctionMode = 'report'">告知主持</button>
+                <button class="stage-button" :aria-pressed="correctionMode === 'correction'" @click="correctionMode = 'correction'">自己更正</button>
               </div>
               <form v-if="correctionMode" @submit.prevent="submitCorrection">
                 <textarea v-model="correctionText" aria-label="纠错内容" maxlength="400" :placeholder="correctionMode === 'report' ? '告诉主持者哪里可能有误' : '填写更正后的内容'"></textarea>
-                <button type="submit" :disabled="!correctionText.trim()">{{ correctionMode === 'report' ? '发送给主持' : '发布到共赏聊天' }}</button>
+                <button class="stage-button" type="submit" :disabled="!correctionText.trim()">{{ correctionMode === 'report' ? '发送给主持' : '发布到共赏聊天' }}</button>
               </form>
             </details>
-            <form class="cw-question" @submit.prevent="guide(kind, depth, question.trim()); question = ''"><input v-model="question" aria-label="关于这一幕的提问" placeholder="问问这一幕的舞台细节…" maxlength="300"><button :disabled="!online || !question.trim() || loading" aria-label="发送导赏问题">↑</button></form>
+            <form class="cw-question" @submit.prevent="guide(kind, depth, question.trim()); question = ''"><input v-model="question" aria-label="关于这一幕的提问" placeholder="问问这一幕的舞台细节…" maxlength="300"><button class="stage-button" data-variant="solid" :disabled="!online || !question.trim() || loading" aria-label="发送导赏问题">↑</button></form>
             <p class="cw-muted cw-disclaimer">导赏用于辅助欣赏。请以作品资料和演出为准。</p>
             <article v-if="state.shared" class="cw-shared" aria-live="polite"><p class="cw-kicker">房间共享导赏 · {{ work.nodes.find(item => item.id === state.shared.node)?.title }}</p><p>{{ state.shared.text }}</p></article>
           </div>
-          <div v-else class="cw-chat"><h2>共赏聊天</h2><div ref="chatList" class="cw-messages" aria-live="polite"><p v-if="!state.chat.length" class="cw-muted">说说你在舞台上发现了什么。</p><div v-for="entry in state.chat" :key="entry.id"><strong>{{ entry.name }}<template v-if="entry.kind"> · {{ entry.kind === 'report' ? '告知主持' : '导赏更正' }} · {{ entry.chapter }}</template></strong><p>{{ entry.text }}</p></div></div><form class="cw-question" @submit.prevent="chat"><input v-model="chatInput" aria-label="聊天内容" placeholder="给同场观众留言…" maxlength="400"><button :disabled="!online || !chatInput.trim()" aria-label="发送聊天">↑</button></form></div>
+          <div v-else class="cw-chat stage-enter"><h2>共赏聊天</h2><div ref="chatList" class="cw-messages" aria-live="polite"><p v-if="!state.chat.length" class="cw-muted">说说你在舞台上发现了什么。</p><div v-for="entry in state.chat" :key="entry.id"><strong>{{ entry.name }}<template v-if="entry.kind"> · {{ entry.kind === 'report' ? '告知主持' : '导赏更正' }} · {{ entry.chapter }}</template></strong><p>{{ entry.text }}</p></div></div><form class="cw-question" @submit.prevent="chat"><input v-model="chatInput" aria-label="聊天内容" placeholder="给同场观众留言…" maxlength="400"><button class="stage-button" data-variant="solid" :disabled="!online || !chatInput.trim()" aria-label="发送聊天">↑</button></form></div>
           <footer class="cw-members"><span class="cw-live">{{ state.members.length }} 人在场</span><span v-for="member in state.members" :key="member.id">{{ member.name }}{{ member.id === session.id ? '（你）' : '' }}<small v-if="member.id === state.host">主持</small></span></footer>
         </aside>
       </div>

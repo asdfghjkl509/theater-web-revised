@@ -1,0 +1,103 @@
+@property --control-light {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 12%;
+}
+
+:root {
+  --control-accent: var(--brass-400);
+  --control-text: #f2dfba;
+  --control-surface: #241c15;
+}
+
+[data-venue='grand'] {
+  --control-accent: #dfc388;
+  --control-text: #f3e5c5;
+  --control-surface: #162623;
+}
+
+[data-venue='small'] {
+  --control-accent: #e8bd78;
+  --control-text: #f8e2bd;
+  --control-surface: #38251a;
+}
+
+.stage-button {
+  --control-edge: 34%;
+  --control-light: 12%;
+  --control-glow: 12%;
+  border: 1px solid color-mix(in srgb, var(--control-accent) var(--control-edge), transparent);
+  border-radius: 999px;
+  color: var(--control-text);
+  background:
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--control-accent) var(--control-light), transparent), transparent 76%),
+    var(--control-surface);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--control-text) 18%, transparent),
+    0 4px 20px color-mix(in srgb, var(--control-accent) var(--control-glow), transparent);
+  cursor: pointer;
+  transition:
+    scale var(--d2) var(--e-pop),
+    border-color var(--d1) ease,
+    --control-light var(--d2) var(--e-out),
+    box-shadow var(--d2) var(--e-out);
+}
+
+.stage-button[data-variant='solid'] {
+  --control-edge: 70%;
+  --control-light: 29%;
+  --control-glow: 22%;
+  font-weight: 700;
+}
+
+.stage-button[data-variant='quiet'] {
+  --control-edge: 24%;
+  --control-light: 5%;
+  --control-glow: 0%;
+}
+
+.stage-button:is([aria-pressed='true'], [aria-checked='true'], [aria-expanded='true']) {
+  --control-edge: 85%;
+  --control-light: 35%;
+  --control-glow: 24%;
+}
+
+.stage-button:not(:disabled, [aria-disabled='true']):is(:focus-visible, :has(:focus-visible)),
+.stage-feedback:focus-visible {
+  outline: 2px solid var(--control-accent);
+  outline-offset: 3px;
+}
+
+.stage-button:not(:disabled, [aria-disabled='true']):is(:focus-visible, :has(:focus-visible)) {
+  --control-edge: 92%;
+  --control-light: 34%;
+  --control-glow: 36%;
+}
+
+@media (hover: hover) {
+  .stage-button:not(:disabled, [aria-disabled='true']):hover {
+    --control-edge: 92%;
+    --control-light: 34%;
+    --control-glow: 36%;
+  }
+}
+
+.stage-feedback {
+  transition: scale var(--d2) var(--e-pop);
+}
+
+:is(.stage-button, .stage-feedback):not(:disabled, [aria-disabled='true']):active {
+  scale: .96;
+  transition-duration: 90ms;
+}
+
+.stage-button:is(:disabled, [aria-disabled='true']) {
+  opacity: .48;
+  cursor: default;
+}
+
+[data-venue] input:is([type='range'], [type='checkbox']) { accent-color: var(--control-accent); }
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.stage-button, .stage-feedback):active { scale: none; }
+}

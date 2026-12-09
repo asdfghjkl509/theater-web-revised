@@ -24,7 +24,7 @@ const wave = turns.slice(1).reduce((path, x, index) => {
     <svg class="wave" viewBox="0 0 64 100" preserveAspectRatio="none" aria-hidden="true">
       <path :d="wave" vector-effect="non-scaling-stroke" />
     </svg>
-    <button v-for="(chapter, index) in sections" :key="chapter.id" class="chapter-stop" type="button"
+    <button v-for="(chapter, index) in sections" :key="chapter.id" class="chapter-stop stage-feedback" type="button"
       :style="{ top: heightAt(index) + '%', '--stop-x': turns[index] + 'px' }"
       :aria-label="chapter.title" :title="chapter.title" :aria-current="index === selected ? 'step' : undefined"
       @click="emit('select', index)">

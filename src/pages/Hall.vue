@@ -19,6 +19,9 @@ import { entranceAsset, entranceQuote } from '../grandEntrance';
 const props = defineProps({ grandEntrance: Boolean });
 const showEntrance = ref(props.grandEntrance);
 const replaying = ref(false);
+const backPath = ['/', '/experiences'].includes(history.state?.previousPath)
+  ? history.state.previousPath : '/venues';
+const backLabel = backPath === '/venues' ? '返回剧场选择' : '返回开场';
 
 function replayEntrance() {
   replaying.value = true;
@@ -196,7 +199,7 @@ function toggleSettings() {
 </script>
 
 <template>
-  <div class="hall" :data-state="ui.state" :style="{ '--hall-ticket-height': ticketHeight + 'px' }">
+  <div class="hall" data-venue="grand" :data-state="ui.state" :style="{ '--hall-ticket-height': ticketHeight + 'px' }">
     <div v-if="onMap" class="map-background" :style="backdrop" aria-hidden="true">
       <StageSnow v-if="!showEntrance" />
     </div>
@@ -212,11 +215,11 @@ function toggleSettings() {
     <div v-if="onMap" class="atlas" :class="{ 'map-ready': !showEntrance }" :inert="showEntrance">
       <section class="picker">
         <SectionHead title="选择席位" latin="Seating plan" align="center" />
-        <button class="replay-entrance" type="button" @click="replayEntrance">重播动画</button>
+        <button class="stage-button replay-entrance" type="button" @click="replayEntrance">重播动画</button>
 
         <p v-if="ui.error" class="err t-body">
           {{ ui.error }}
-          <button class="relink" @click="loadMap">重新加载</button>
+          <button class="stage-button relink" type="button" @click="loadMap">重新加载</button>
         </p>
 
         <template v-else>
@@ -265,7 +268,7 @@ function toggleSettings() {
         <div class="map-actions">
           <p role="status">{{ picked?.label || '请选择一个席位' }}</p>
           <div class="map-buttons">
-            <LightButton variant="quiet" @click="backTo('/venues')">返回剧场选择</LightButton>
+            <LightButton variant="quiet" @click="backTo(backPath)">{{ backLabel }}</LightButton>
             <LightButton variant="solid" :disabled="!pickedId || initializing" @click="enter">确认席位</LightButton>
           </div>
         </div>
@@ -281,7 +284,7 @@ function toggleSettings() {
       </div>
       <small class="t-sm">{{ ui.progress }}% · 加载剧场</small>
       <LightButton v-if="ui.state === 'LOADING'" @click="backToMap">返回选座</LightButton>
-      <LightButton v-else @click="backTo('/venues')">返回剧场选择</LightButton>
+      <LightButton v-else @click="backTo(backPath)">{{ backLabel }}</LightButton>
     </div>
 
     <!-- ── 入席中 ─────────────────────────────── -->
@@ -302,9 +305,9 @@ function toggleSettings() {
     </div>
     <nav v-if="ui.state === 'MODULE_READY' && !guideOpen && !panel" ref="moduleButtons" class="hall-modules"
       aria-label="落座功能" :data-reduced="ui.reduced">
-      <button ref="guideTrigger" type="button" @click="openGuide">故事梗概</button>
-      <button type="button" @click="panel = '多人实时 AI 导赏'">多人实时 AI 导赏</button>
-      <button type="button" @click="openModule('一起听')">一起听</button>
+      <button ref="guideTrigger" class="stage-button" type="button" @click="openGuide">故事梗概</button>
+      <button class="stage-button" type="button" @click="panel = '多人实时 AI 导赏'">多人实时 AI 导赏</button>
+      <button class="stage-button" type="button" @click="openModule('一起听')">一起听</button>
     </nav>
     <Transition name="guide">
       <ChapterGuide v-if="ui.state === 'MODULE_READY' && guideOpen" :reduced="ui.reduced" :tracks="audioTracks"
@@ -323,15 +326,15 @@ function toggleSettings() {
       @click.self="closeModule"
       @keydown.esc="closeModule"
     >
-      <article>
-        <button ref="moduleClose" type="button" class="close" @click="closeModule">关闭 ×</button>
+      <article class="stage-enter">
+        <button ref="moduleClose" type="button" class="stage-button close" data-variant="quiet" @click="closeModule">关闭 ×</button>
         <h2 class="t-d2">{{ panel }}</h2>
         <GuideAudio v-if="panel === '一起听'" class="listen-player" chapter="listen" :tracks="audioTracks" @choose="chooseAudio" />
       </article>
     </div>
 
     <!-- ── 票根 ───────────────────────────────── -->
-    <aside v-if="settings && ui.state === 'MODULE_READY'" class="hall-settings">
+    <aside v-if="settings && ui.state === 'MODULE_READY'" class="hall-settings stage-enter">
       <label><input type="checkbox" v-model="ui.reduced"> 减少镜头动态</label>
       <label><input type="checkbox" v-model="ui.lowQuality" @change="theater.quality()"> 节能画质</label>
       <LightButton @click="settings = false; go('/shop')">探索艺术</LightButton>
@@ -347,7 +350,7 @@ function toggleSettings() {
       <LightButton :aria-expanded="settings" @click="toggleSettings">探索与设置</LightButton><LightButton @click="settings = false; backToMap()">返回选座</LightButton>
     </TicketBar>
     <div v-if="ui.state === 'MODULE_READY' && guideOpen" class="guide-dock" :data-open="dockOpen" :data-reduced="ui.reduced">
-      <button class="dock-handle" type="button" :aria-expanded="dockOpen" aria-controls="guide-seat-actions" @click="dockOpen = !dockOpen">
+      <button class="dock-handle stage-feedback" type="button" :aria-expanded="dockOpen" aria-controls="guide-seat-actions" @click="dockOpen = !dockOpen">
         <span class="dock-grip" aria-hidden="true"></span>
         <span class="dock-label">{{ dockOpen ? '收起席位操作' : '显示席位与返回操作' }}</span>
       </button>
@@ -357,7 +360,7 @@ function toggleSettings() {
       </div>
     </div>
     <Transition name="entrance">
-      <GrandEntrance v-if="showEntrance" :back-label="replaying ? '返回选座' : '返回剧场选择'" @complete="closeEntrance" @back="replaying ? closeEntrance() : backTo('/venues')" />
+      <GrandEntrance v-if="showEntrance" :back-label="replaying ? '返回选座' : backLabel" @complete="closeEntrance" @back="replaying ? closeEntrance() : backTo(backPath)" />
     </Transition>
   </div>
 </template>
@@ -426,8 +429,7 @@ function toggleSettings() {
 }
 
 .map-ready { opacity: 1; }
-.replay-entrance { align-self: center; color: var(--brass-400); padding: 4px 12px; font-size: var(--fs-sm); border: 1px solid var(--hair-strong); border-radius: 4px; }
-.replay-entrance:hover, .replay-entrance:focus-visible { border-color: currentColor; }
+.replay-entrance { align-self: center; padding: 4px 12px; font-size: var(--fs-sm); }
 .map-ready { animation: reveal-map .7s .13s both; }
 .entrance-leave-active { transition: opacity .62s ease; }
 .entrance-leave-to { opacity: 0; }
@@ -587,9 +589,7 @@ function toggleSettings() {
 
 .relink {
   margin-left: 10px;
-  color: var(--brass-400);
-  text-decoration: underline;
-  text-underline-offset: 4px;
+  padding: 5px 12px;
 }
 
 /* ── 覆盖层 ─────────────────────────────────── */
@@ -653,8 +653,7 @@ function toggleSettings() {
 }
 .hall-modules { position: absolute; z-index: 4; inset: auto 0 calc(var(--hall-ticket-height) + clamp(18px, 8.5vh, 72px)); margin-inline: auto; width: min(660px, calc(100% - 2 * var(--gutter))); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(6px, 2vw, 16px); }
 .hall-modules:not([data-reduced='true']) { animation: reveal-map .45s both; }
-.hall-modules button { min-height: 64px; padding: 8px 4px; border: 1px solid #e8c88b73; border-radius: 11px; background: linear-gradient(150deg, #4e363ac7, #141215d9); backdrop-filter: blur(14px); box-shadow: 0 8px 28px #0008, inset 0 1px #ffe7b331; color: #ffe6bc; font: 600 clamp(12px, 2.2vw, 19px) var(--font-display); }
-.hall-modules button:hover, .hall-modules button:focus-visible { border-color: var(--brass-400); background: #573e37e8; }
+.hall-modules button { min-height: 64px; padding: 8px 4px; font: 600 clamp(12px, 2.2vw, 19px) var(--font-display); }
 .listen-player { width: 100%; }
 .guide-dock { position: absolute; z-index: 7; inset: auto 0 0; height: 30px; pointer-events: none; }
 .dock-handle { display: block; position: relative; width: 100%; height: 100%; pointer-events: auto; }
@@ -726,7 +725,6 @@ article {
   top: 14px;
   padding: 7px 11px;
   font-size: var(--fs-sm);
-  color: var(--t2);
 }
 
 /* ── 响应式 ─────────────────────────────────── */

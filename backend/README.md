@@ -4,7 +4,7 @@
 
 终端 | 命令
 --- | ---
-后端 | `python -m pip install -r backend/requirements.txt` 后运行 `python -m uvicorn backend.main:app --host 127.0.0.1 --port 8010 --ws-max-size 4096`
+后端 | 首次运行 `python -m pip install -r backend/requirements.txt` 安装依赖，然后运行 `npm run dev:rooms`
 前端 | `npm run dev`，打开 Vite 地址并进入 `/#/watch`
 
 在 `backend/.env` 设置 `DEEPSEEK_API_KEY`。该文件仅在本地保存，已被 Git 忽略。未配置密钥时显示项目整理的导赏资料。默认使用 `deepseek-v4-flash`，文字模型可通过 `DEEPSEEK_MODEL` 修改。画面解读待剧照加入作品目录后启用。共赏和故事梗概共用 src 下的章节 JSON。

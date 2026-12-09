@@ -15,7 +15,7 @@ function parse(hash) {
   const seg = path.split('/').filter(Boolean);
 
   if (seg.length === 0) return { name: 'home', path, params: {} };
-  if (['/experiences', '/venues', '/music'].includes(path)) return { name: 'home', path, params: {} };
+  if (['/experiences', '/venues', '/music', '/about'].includes(path)) return { name: 'home', path, params: {} };
   if (seg[0] === 'watch') return { name: 'watch', path, params: {} };
   if (seg[0] === 'hall') return { name: 'hall', path, params: {} };
   if (seg[0] === 'shop') {
@@ -37,6 +37,7 @@ window.addEventListener('hashchange', () => {
 
 export const route = readonly(current);
 export const curtainPhase = readonly(curtain);
+export const curtainTiming = { close: 300, open: 460 };
 export const isShop = computed(() => current.value.name.startsWith('shop'));
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -73,13 +74,14 @@ export async function go(to, { animateSeat = false, grandEntrance = false } = {}
   if (REDUCED.matches || grandEntrance || sameHome) {
     history.pushState({ previousPath }, '', target);
     current.value = { ...parse(target), animateSeat, grandEntrance: grandEntrance && !REDUCED.matches };
+    if (!sameHome) window.scrollTo({ top: 0, behavior: 'instant' });
     return;
   }
 
   navigating = true;
 
   curtain.value = 'closing';
-  await wait(420);
+  await wait(curtainTiming.close);
   curtain.value = 'closed';
 
   history.pushState({ previousPath }, '', target);
@@ -90,7 +92,7 @@ export async function go(to, { animateSeat = false, grandEntrance = false } = {}
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 
   curtain.value = 'opening';
-  await wait(720);
+  await wait(curtainTiming.open);
   curtain.value = 'idle';
   navigating = false;
   if (location.hash !== '#' + current.value.path) current.value = parse(location.hash);

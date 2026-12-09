@@ -4,6 +4,7 @@ import { install as installDirectives } from './directives';
 
 import './styles/tokens.css';
 import './styles/base.css';
+import './styles/controls.css';
 import './styles/motion.css';
 
 const app = createApp(App);

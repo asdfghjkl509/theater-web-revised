@@ -53,15 +53,15 @@ async function submit(create) {
   <Teleport to="body">
   <dialog ref="dialog" class="room-entry" :data-venue="venue" aria-label="多人实时共赏"
     @cancel.prevent="emit('close')" @click.self="emit('close')">
-    <form class="room-entry-form" @submit.prevent="submit(false)">
+    <form class="room-entry-form stage-enter" @submit.prevent="submit(false)">
       <img class="room-entry-ornament" :class="{ moving: busy }" alt="" aria-hidden="true"
         :src="venue === 'grand' ? (busy ? '/assets/grand-entrance/guide-dragonfly-flight.webp' : '/assets/grand-entrance/guide-dragonfly-rest.webp') : '/assets/shop/guide-ginkgo.png'">
-      <button type="button" class="room-entry-close" aria-label="关闭" @click="emit('close')">×</button>
+      <button type="button" class="stage-button room-entry-close" data-variant="quiet" aria-label="关闭" @click="emit('close')"></button>
       <label>昵称<input v-model="name" maxlength="24" placeholder="观众" autocomplete="nickname" autofocus></label>
       <label>房间号<input v-model.trim="code" maxlength="6" placeholder="输入六位房间号" autocomplete="off" spellcheck="false"></label>
       <div class="room-entry-actions">
-        <button type="submit" :disabled="busy">加入房间</button>
-        <button type="button" class="room-entry-create" :disabled="busy" @click="submit(true)">创建共赏房间</button>
+        <button class="stage-button" type="submit" :disabled="busy">加入房间</button>
+        <button class="stage-button" data-variant="solid" type="button" :disabled="busy" @click="submit(true)">创建共赏房间</button>
       </div>
       <p v-if="status" class="room-entry-status" role="status">{{ status }}</p>
     </form>
@@ -104,10 +104,27 @@ async function submit(create) {
 }
 .room-entry input::placeholder { color: #d4c4ad; }
 .room-entry-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.room-entry-actions button { padding: 9px 5px; border: 1px solid var(--entry-border); border-radius: 7px; white-space: nowrap; }
-.room-entry-actions button:disabled { opacity: .6; }
-.room-entry-actions .room-entry-create { color: #20140e; background: var(--brass-300); }
-.room-entry .room-entry-close { position: absolute; inset: 7px 8px auto auto; margin: 0; transform: none; z-index: 2; display: grid; place-items: center; width: 28px; height: 28px; font-size: 20px; }
+.room-entry-actions button { padding: 9px 5px; white-space: nowrap; }
+.room-entry-close {
+  position: absolute;
+  inset: 7px 8px auto auto;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+}
+.room-entry-close::before,
+.room-entry-close::after {
+  content: '';
+  grid-area: 1 / 1;
+  width: 12px;
+  height: 1.5px;
+  border-radius: 1px;
+  background: currentColor;
+  rotate: 45deg;
+}
+.room-entry-close::after { rotate: -45deg; }
 .room-entry-status { margin: 0; color: var(--brass-300); }
 .room-entry-ornament { position: absolute; z-index: 1; top: -46px; left: 23px; width: 69px; height: 54px; object-fit: contain; pointer-events: none; filter: drop-shadow(0 4px 8px #060403aa); }
 [data-venue='grand'] .room-entry-ornament { left: 17px; width: 100px; }

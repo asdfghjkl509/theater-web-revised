@@ -1,5 +1,4 @@
-/* 三个指令，承载设计契约里的「落光 / 磁吸 / 追光」。
- * 全部共用一个 IntersectionObserver 和一条 rAF，不给每个元素开监听。 */
+/* 滚动入场共用一个 IntersectionObserver，追光通过 rAF 更新。 */
 
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -20,11 +19,6 @@ function observer() {
         const el = e.target;
         el.dataset.reveal = 'in';
         io.unobserve(el);
-        // 动画跑完摘掉 will-change，别让合成层常驻
-        const total = 900 + (Number(el.style.getPropertyValue('--i')) || 0) * 60;
-        setTimeout(() => {
-          if (el.isConnected) el.dataset.reveal = 'done';
-        }, total + 80);
       }
     },
     { rootMargin: '0px 0px -8% 0px', threshold: 0.06 }
@@ -57,43 +51,6 @@ export const reveal = {
   },
 };
 
-/* ── v-magnetic：主按钮向指针方向轻微位移 ─────────
- *   v-magnetic        默认 5px
- *   v-magnetic="8"    自定义幅度
- */
-export const magnetic = {
-  mounted(el, binding) {
-    if (REDUCED.matches || matchMedia('(pointer: coarse)').matches) return;
-    const strength = Number(binding.value) || 5;
-    let frame = 0;
-
-    const move = (e) => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const r = el.getBoundingClientRect();
-        const dx = (e.clientX - (r.left + r.width / 2)) / (r.width / 2);
-        const dy = (e.clientY - (r.top + r.height / 2)) / (r.height / 2);
-        const clamp = (v) => Math.max(-1, Math.min(1, v));
-        el.style.transform = `translate3d(${clamp(dx) * strength}px, ${clamp(dy) * strength}px, 0)`;
-      });
-    };
-    const leave = () => {
-      cancelAnimationFrame(frame);
-      el.style.transform = '';
-    };
-
-    el.classList.add('magnetic');
-    el.addEventListener('pointermove', move);
-    el.addEventListener('pointerleave', leave);
-    el._magnetic = { move, leave };
-  },
-  unmounted(el) {
-    if (!el._magnetic) return;
-    el.removeEventListener('pointermove', el._magnetic.move);
-    el.removeEventListener('pointerleave', el._magnetic.leave);
-  },
-};
-
 /* ── v-spotlight：跟随指针的追光，写 --mx/--my ───── */
 export const spotlight = {
   mounted(el) {
@@ -118,6 +75,5 @@ export const spotlight = {
 
 export function install(app) {
   app.directive('reveal', reveal);
-  app.directive('magnetic', magnetic);
   app.directive('spotlight', spotlight);
 }

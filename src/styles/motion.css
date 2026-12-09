@@ -1,32 +1,32 @@
-/* 动效层：关键帧、入场、转场。只动 transform / opacity / filter。 */
+/* 动效层：区块入场、剧场转场与座位反馈。 */
 
 /* ── 1. 落光 Lightfall ─────────────────────────
    所有区块的统一入场。v-reveal 指令切换 data-reveal。 */
 
 [data-reveal] {
   opacity: 0;
-  transform: translate3d(0, 18px, 0);
-  filter: blur(10px);
+  transform: translate3d(0, 12px, 0);
   transition:
-    opacity var(--d4) var(--e-out),
-    transform var(--d4) var(--e-out),
-    filter var(--d4) var(--e-out);
-  transition-delay: calc(var(--i, 0) * 60ms);
-  will-change: transform, opacity, filter;
+    opacity var(--d3) var(--e-out),
+    transform var(--d3) var(--e-out);
+  transition-delay: calc(var(--i, 0) * 45ms);
 }
 
 [data-reveal="in"] {
   opacity: 1;
   transform: none;
-  filter: none;
 }
 
-/* 动画结束后摘掉 will-change，别让合成层一直挂着 */
-[data-reveal="done"] {
-  opacity: 1;
-  transform: none;
-  filter: none;
-  will-change: auto;
+.stage-enter {
+  animation: stage-enter var(--d2) var(--e-out) backwards;
+}
+
+@keyframes stage-enter {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+    scale: .985;
+  }
 }
 
 /* 横向落光：用在左右分栏、票根条 */
@@ -51,7 +51,7 @@
 }
 
 .curtain-panel {
-  background: linear-gradient(var(--ink-950), var(--ink-900));
+  background: linear-gradient(var(--ink-950), color-mix(in srgb, var(--control-surface) 40%, var(--ink-950)));
   transform: scaleY(0);
   will-change: transform;
 }
@@ -70,7 +70,7 @@
 
 .curtain[data-phase="closing"] .curtain-panel {
   transform: scaleY(1);
-  transition: transform 0.42s var(--e-io);
+  transition: transform var(--curtain-close) var(--e-io);
 }
 
 .curtain[data-phase="closed"] {
@@ -83,7 +83,7 @@
 
 .curtain[data-phase="opening"] .curtain-panel {
   transform: scaleY(0);
-  transition: transform 0.72s var(--e-out);
+  transition: transform var(--curtain-open) var(--e-out);
 }
 
 /* 光带：合拢到位的瞬间横扫一次 */
@@ -92,13 +92,13 @@
   inset-inline: 0;
   top: 50%;
   height: 1px;
-  background: linear-gradient(90deg, transparent, var(--brass-400), transparent);
+  background: linear-gradient(90deg, transparent, var(--control-accent), transparent);
   opacity: 0;
-  box-shadow: 0 0 26px 4px rgb(230 196 140 / 0.5);
+  box-shadow: 0 0 26px 4px color-mix(in srgb, var(--control-accent) 50%, transparent);
 }
 
 .curtain[data-phase="opening"] .curtain-beam {
-  animation: beam-sweep 0.72s var(--e-out);
+  animation: beam-sweep var(--curtain-open) var(--e-out);
 }
 
 @keyframes beam-sweep {
@@ -115,40 +115,7 @@
   }
 }
 
-/* ── 3. 磁吸与辉光 ─────────────────────────────── */
-
-.magnetic {
-  transition: transform var(--d2) var(--e-soft);
-  will-change: transform;
-}
-
-/* 辉光环：hover 时从按钮边缘长出来 */
-.glow-ring {
-  position: relative;
-  isolation: isolate;
-}
-
-.glow-ring::after {
-  content: "";
-  position: absolute;
-  inset: -1px;
-  z-index: -1;
-  border-radius: inherit;
-  opacity: 0;
-  transform: scale(0.94);
-  box-shadow: var(--glow-brass);
-  transition:
-    opacity var(--d2) var(--e-soft),
-    transform var(--d2) var(--e-pop);
-}
-
-.glow-ring:hover::after,
-.glow-ring:focus-visible::after {
-  opacity: 1;
-  transform: scale(1);
-}
-
-/* ── 4. 座位点亮 Seat ignite ───────────────────── */
+/* ── 座位点亮 ───────────────────── */
 
 .seat-mark {
   transition:
@@ -162,12 +129,12 @@
 .seat-mark:hover,
 .seat-mark:focus-visible {
   transform: scale(1.45);
-  filter: drop-shadow(0 0 7px rgb(230 196 140 / 0.9));
+  filter: drop-shadow(0 0 7px var(--control-accent));
 }
 
 .seat-mark[data-chosen="true"] {
   transform: scale(1.5);
-  filter: drop-shadow(0 0 10px rgb(230 196 140 / 1));
+  filter: drop-shadow(0 0 10px var(--control-accent));
 }
 
 /* 选中后其余座位压暗，把注意力收到一个点上 */
@@ -294,7 +261,6 @@
   [data-reveal] {
     opacity: 1;
     transform: none;
-    filter: none;
   }
 
   .ginkgo {

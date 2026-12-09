@@ -58,7 +58,7 @@ onBeforeUnmount(() => audio.value?.pause());
       @loadedmetadata="updateTime" @durationchange="updateTime" @timeupdate="updateTime"
       @play="playing = true" @pause="playing = false" @ended="playing = false"
       @error="error = '音频无法读取，请选择其他文件。'"></audio>
-    <button class="play" type="button" :disabled="!track || !!error" :aria-label="playing ? '暂停音乐' : '播放音乐'" @click="toggle">
+    <button class="stage-button play" data-variant="solid" type="button" :disabled="!track || !!error" :aria-label="playing ? '暂停音乐' : '播放音乐'" @click="toggle">
       <span aria-hidden="true">{{ playing ? 'Ⅱ' : '▶' }}</span>
     </button>
     <div class="track">
@@ -70,7 +70,7 @@ onBeforeUnmount(() => audio.value?.pause());
         <span>{{ formatTime(duration) }}</span>
       </div>
     </div>
-    <label class="file-button">
+    <label class="stage-button file-button">
       {{ track ? '更换音频' : '选择音频' }}
       <input type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac" aria-label="选择本地音频" @change="choose">
     </label>
@@ -79,14 +79,12 @@ onBeforeUnmount(() => audio.value?.pause());
 
 <style scoped>
 .guide-audio { display: flex; gap: 12px; align-items: center; min-width: 0; }
-.play { width: 40px; height: 40px; flex: none; border: 1px solid #e4b97588; border-radius: 50%; color: #ffe0a2; background: #ad784332; }
-.play:disabled { opacity: .48; cursor: default; }
+.play { width: 40px; height: 40px; flex: none; }
 .track { min-width: 0; flex: 1; }
 .track p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 .seek { display: flex; align-items: center; gap: 7px; font-variant-numeric: tabular-nums; font-size: 11px; color: var(--t2); }
 .seek input { flex: 1; min-width: 0; accent-color: var(--brass-400); }
-.file-button { position: relative; flex: none; padding: 7px 9px; border: 1px solid var(--hair-strong); border-radius: 5px; font-size: 12px; cursor: pointer; }
-.file-button:focus-within, .file-button:hover { border-color: var(--brass-400); }
+.file-button { position: relative; flex: none; padding: 7px 9px; font-size: 12px; }
 .file-button input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
 @media (max-width: 500px) { .guide-audio { gap: 7px; } .play { width: 34px; height: 34px; } }
 </style>

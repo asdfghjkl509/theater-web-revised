@@ -5,6 +5,7 @@ import { loadSeats, ZONES } from '../seatData';
 import { go, route, backTo } from '../router';
 
 const admissionOnly = computed(() => route.value.path === '/shop/admission');
+const openingPath = history.state?.previousPath === '/experiences' ? '/experiences' : '/';
 import SectionHead from '../components/SectionHead.vue';
 import SeatPlan from '../components/SeatPlan.vue';
 import TicketBar from '../components/TicketBar.vue';
@@ -77,8 +78,8 @@ const leaves = Array.from({ length: 5 }, (_, i) => ({
 </script>
 
 <template>
-  <div class="lamp grain shop" :class="{ admission: admissionOnly }">
-    <LightButton v-if="!admissionOnly" class="shop-back" variant="quiet" @click="backTo('/experiences')">返回体验选择</LightButton>
+  <div class="lamp grain shop" data-venue="small" :class="{ admission: admissionOnly }">
+    <LightButton v-if="!admissionOnly" class="shop-back" variant="quiet" @click="backTo(openingPath)">返回开场</LightButton>
     <template v-if="!admissionOnly">
     <!-- 银杏飘落 -->
     <svg
@@ -132,7 +133,7 @@ const leaves = Array.from({ length: 5 }, (_, i) => ({
         <button
           v-for="(p, i) in cast"
           :key="p.file"
-          class="portrait"
+          class="portrait stage-feedback"
           :style="{ '--lag': i * 0.14 + 's' }"
           :aria-label="p.name + '，查看人物简介'"
           :aria-expanded="active === p.name"
@@ -355,14 +356,12 @@ const leaves = Array.from({ length: 5 }, (_, i) => ({
 }
 
 /* 滚动进入视野时才开窗 */
-[data-reveal='in'] .shutter-l,
-[data-reveal='done'] .shutter-l {
+[data-reveal='in'] .shutter-l {
   animation: open-l 1.15s cubic-bezier(0.3, 0.06, 0.2, 1) both;
   animation-delay: calc(var(--lag, 0s) + 0.25s);
 }
 
-[data-reveal='in'] .shutter-r,
-[data-reveal='done'] .shutter-r {
+[data-reveal='in'] .shutter-r {
   animation: open-r 1.15s cubic-bezier(0.3, 0.06, 0.2, 1) both;
   animation-delay: calc(var(--lag, 0s) + 0.25s);
 }

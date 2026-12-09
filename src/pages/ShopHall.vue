@@ -160,7 +160,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="hall-page" :style="{ '--hall-ticket-height': ticketHeight + 'px' }">
+  <div class="hall-page" data-venue="small" :style="{ '--hall-ticket-height': ticketHeight + 'px' }">
     <div ref="host" class="canvas-host" :data-state="ui.state"></div>
     <div class="edge-vignette" aria-hidden="true"></div>
 
@@ -213,10 +213,10 @@ onBeforeUnmount(() => {
     <LightButton v-if="ui.state === 'SEATED_SWEEP'" class="intro-skip" @click="hall?.finishSeatedSweep()">跳过环视</LightButton>
 
     <nav v-if="ui.state === 'SEATED' && !guideOpen && !panel && !planOpen" ref="moduleButtons"
-      class="hall-modules" aria-label="落座功能">
-      <button ref="guideTrigger" type="button" @click="openGuide">故事梗概</button>
-      <button type="button" @click="panel = '多人实时 AI 导赏'">多人实时 AI 导赏</button>
-      <button type="button" @click="openModule('一起听')">一起听</button>
+      class="hall-modules stage-enter" aria-label="落座功能">
+      <button ref="guideTrigger" class="stage-button" type="button" @click="openGuide">故事梗概</button>
+      <button class="stage-button" type="button" @click="panel = '多人实时 AI 导赏'">多人实时 AI 导赏</button>
+      <button class="stage-button" type="button" @click="openModule('一起听')">一起听</button>
     </nav>
 
     <CoWatchEntry v-if="panel === '多人实时 AI 导赏'" venue="small"
@@ -224,8 +224,8 @@ onBeforeUnmount(() => {
 
     <div v-if="panel === '一起听'" class="module-overlay" role="dialog" aria-modal="true" :aria-label="panel"
       @click.self="closeModule" @keydown.esc.stop="closeModule">
-      <article class="module-panel">
-        <button ref="moduleClose" class="module-close" type="button" @click="closeModule">关闭 ×</button>
+      <article class="module-panel stage-enter">
+        <button ref="moduleClose" class="stage-button module-close" data-variant="quiet" type="button" @click="closeModule">关闭 ×</button>
         <h2 class="t-d2">{{ panel }}</h2>
         <GuideAudio v-if="panel === '一起听'" chapter="listen" :tracks="audioTracks" @choose="chooseAudio" />
       </article>
@@ -233,7 +233,7 @@ onBeforeUnmount(() => {
 
     <!-- 平面图抽屉：三维里不好精确点选时用它定位 -->
     <aside v-if="!guideOpen && !panel && (ui.state === 'CHOOSING' || ui.state === 'SEATED')" class="plan-drawer" :data-open="planOpen">
-      <button class="plan-toggle" :aria-expanded="planOpen" @click="planOpen = !planOpen">
+      <button class="stage-button plan-toggle" type="button" :aria-expanded="planOpen" @click="planOpen = !planOpen">
         <span>{{ planOpen ? '收起平面图' : '平面图选座' }}</span>
       </button>
       <div v-if="planData" class="plan-body" :inert="!planOpen">
@@ -251,7 +251,7 @@ onBeforeUnmount(() => {
       </div>
     </aside>
 
-    <aside v-if="settings" class="hall-settings">
+    <aside v-if="settings" class="hall-settings stage-enter">
       <label><input type="checkbox" v-model="ui.reduced"> 减少镜头动态</label>
       <label><input type="checkbox" v-model="ui.lowQuality" @change="hall?.setQuality(ui.lowQuality)"> 节能画质</label>
     </aside>
@@ -406,11 +406,10 @@ onBeforeUnmount(() => {
 }
 
 .hall-modules { position: absolute; z-index: 4; inset: auto 0 calc(var(--hall-ticket-height) + clamp(18px, 8.5vh, 72px)); margin-inline: auto; width: min(660px, calc(100% - 2 * var(--gutter))); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(6px, 2vw, 16px); }
-.hall-modules button { min-height: 64px; padding: 8px 4px; border: 1px solid #e8c88b73; border-radius: 11px; background: linear-gradient(150deg, #4e363ac7, #141215d9); backdrop-filter: blur(14px); box-shadow: 0 8px 28px #0008, inset 0 1px #ffe7b331; color: #ffe6bc; font: 600 clamp(12px, 2.2vw, 19px) var(--font-display); }
-.hall-modules button:is(:hover, :focus-visible) { border-color: var(--brass-400); background: #573e37e8; }
+.hall-modules button { min-height: 64px; padding: 8px 4px; font: 600 clamp(12px, 2.2vw, 19px) var(--font-display); }
 .module-overlay { position: absolute; inset: 0; z-index: var(--z-modal); display: grid; place-items: center; background: var(--veil); backdrop-filter: blur(10px); padding: var(--gutter); }
 .module-panel { position: relative; display: grid; gap: var(--s5); width: min(600px, 100%); padding: 48px clamp(16px, 4vw, 30px) 24px; border: 1px solid var(--hall-glass-border); border-radius: 18px; background: var(--hall-glass); box-shadow: var(--hall-glass-shadow); }
-.module-close { position: absolute; top: 12px; right: 14px; padding: 6px 10px; font-size: var(--fs-sm); color: var(--t2); }
+.module-close { position: absolute; top: 12px; right: 14px; padding: 6px 10px; font-size: var(--fs-sm); }
 
 /* ── 平面图抽屉 ───────────────────────────── */
 .plan-drawer {
@@ -428,17 +427,7 @@ onBeforeUnmount(() => {
   padding: 18px 10px;
   font-size: var(--fs-sm);
   letter-spacing: 0.2em;
-  color: var(--t2);
-  background: color-mix(in srgb, var(--ink-900) 86%, transparent);
-  backdrop-filter: blur(10px);
-  border: 1px solid var(--hair);
-  border-right: 0;
-  border-radius: 3px 0 0 3px;
-  transition: color var(--d2) var(--e-soft);
-}
-
-.plan-toggle:hover {
-  color: var(--brass-300);
+  border-radius: 999px 0 0 999px;
 }
 
 .plan-body {

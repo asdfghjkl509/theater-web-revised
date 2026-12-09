@@ -2,7 +2,16 @@ import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
 
 const proxy = {
-  '/api': 'http://127.0.0.1:8010',
+  '/api': {
+    target: 'http://127.0.0.1:8010',
+    configure(server) {
+      server.on('error', (error, _request, response) => {
+        if (error.code !== 'ECONNREFUSED' || response.headersSent || response.writableEnded) return;
+        response.writeHead(503, { 'Content-Type': 'application/json; charset=utf-8' });
+        response.end(JSON.stringify({ detail: '本地共赏后端未启动。请运行 npm run dev:rooms 后重试。' }));
+      });
+    },
+  },
   '/ws': { target: 'ws://127.0.0.1:8010', ws: true },
 };
 

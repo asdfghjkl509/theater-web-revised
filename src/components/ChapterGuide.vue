@@ -92,7 +92,7 @@ onBeforeUnmount(() => cancelAnimationFrame(frame));
   <section class="chapter-guide" :class="{ 'art-shop-guide': artShop }" aria-labelledby="chapter-guide-title" :data-reduced="reduced" @keydown.esc.stop="emit('close')">
     <header class="guide-header">
       <h2 id="chapter-guide-title">故事梗概 <span>／ {{ artShop ? '辛吉路的画材店' : '大状王' }}</span></h2>
-      <button ref="closeButton" class="guide-close" type="button" @click="emit('close')">返回剧场</button>
+      <button ref="closeButton" class="stage-button guide-close" data-variant="quiet" type="button" @click="emit('close')">返回剧场</button>
     </header>
 
     <nav v-if="!artShop" ref="rail" class="chapter-rail" aria-label="分节导赏章节">
@@ -101,7 +101,7 @@ onBeforeUnmount(() => cancelAnimationFrame(frame));
           <path :d="path" vector-effect="non-scaling-stroke" />
         </svg>
         <button v-for="(chapter, index) in sections" :key="chapter.id" :ref="el => nodeButtons[index] = el"
-          class="chapter-node" type="button" :aria-current="index === selected ? 'step' : undefined"
+          class="chapter-node stage-feedback" type="button" :aria-current="index === selected ? 'step' : undefined"
           :style="{ left: x(index) + '%', '--node-y': y(index) + 'px' }" @click="select(index)">
           <span class="node-dot" aria-hidden="true"></span>
           <span class="node-title">{{ chapter.title }}</span>
@@ -115,7 +115,7 @@ onBeforeUnmount(() => cancelAnimationFrame(frame));
 
     <div class="reading-layout">
       <GinkgoChapterRail v-if="artShop" :sections="sections" :selected="selected" :reduced="reduced" @select="select" />
-      <button class="step-arrow previous" type="button" :disabled="selected === 0" aria-label="上一节" @click="select(selected - 1)">‹</button>
+      <button class="stage-button step-arrow previous" type="button" :disabled="selected === 0" aria-label="上一节" @click="select(selected - 1)">‹</button>
       <div class="card-stage">
         <Transition :name="slide" :css="!reduced" @before-enter="card => card.inert = false" @before-leave="leaveCard">
           <article :key="current.id" class="guide-card" aria-label="章节详情">
@@ -155,7 +155,7 @@ onBeforeUnmount(() => cancelAnimationFrame(frame));
           </article>
         </Transition>
       </div>
-      <button class="step-arrow next" type="button" :disabled="selected === sections.length - 1" aria-label="下一节" @click="select(selected + 1)">›</button>
+      <button class="stage-button step-arrow next" type="button" :disabled="selected === sections.length - 1" aria-label="下一节" @click="select(selected + 1)">›</button>
     </div>
   </section>
 </template>
@@ -165,15 +165,14 @@ onBeforeUnmount(() => cancelAnimationFrame(frame));
 .guide-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .guide-header h2 { font: 600 clamp(17px, 2.7vw, 23px) var(--font-display); text-shadow: 0 2px 7px #000; }
 .guide-header h2 span { color: var(--brass-400); font-size: .78em; }
-.guide-close { padding: 7px 12px; border: 1px solid var(--hair-strong); border-radius: 6px; background: #191718de; font-size: 13px; }
-.guide-close:hover, .step-arrow:hover:not(:disabled) { border-color: var(--brass-400); }
+.guide-close { padding: 7px 12px; font-size: 13px; }
 .chapter-rail { flex: none; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; scrollbar-color: #b88c54a0 transparent; }
 .flight-track { position: relative; min-width: 660px; height: 110px; }
 .wave { position: absolute; inset: 0; width: 100%; height: 100px; fill: none; stroke: #edc17ec2; stroke-width: 2.3; stroke-dasharray: .1 7; stroke-linecap: round; filter: drop-shadow(0 0 4px #f6b75860); }
 .chapter-node { position: absolute; inset-block: calc(var(--node-y) - 11px) auto; width: 12.5%; transform: translateX(-50%); text-align: center; color: #f3e4ca; }
-.node-dot { display: block; width: 9px; height: 9px; margin: 7px auto 7px; border: 1px solid #f6cf8a; border-radius: 50%; background: #573f2d; }
+.node-dot { display: block; width: 9px; height: 9px; margin: 7px auto 7px; border: 1px solid var(--control-accent); border-radius: 50%; background: var(--control-surface); transition: background-color var(--d1), box-shadow var(--d2); }
 .node-title { display: inline-block; padding: 2px 4px; border-radius: 3px; background: #110e10d9; font-size: 13px; white-space: nowrap; }
-.chapter-node:hover .node-dot, .chapter-node[aria-current] .node-dot { background: #ffda91; box-shadow: 0 0 10px #fcb853; }
+.chapter-node:is(:hover, :focus-visible, [aria-current]) .node-dot { background: var(--control-accent); box-shadow: 0 0 10px var(--control-accent); }
 .chapter-node[aria-current] .node-title { color: #ffda91; }
 .dragonfly { position: absolute; width: 49px; height: 30px; transform: translate(-50%, -100%); pointer-events: none; filter: drop-shadow(0 0 7px #eab34592); }
 .dragonfly img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
@@ -186,7 +185,7 @@ onBeforeUnmount(() => cancelAnimationFrame(frame));
 .guide-card { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--hall-glass-border); border-radius: 18px; background: var(--hall-glass); backdrop-filter: var(--hall-glass-filter); box-shadow: var(--hall-glass-shadow); }
 .reading { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: clamp(14px, 3vw, 30px); background: #08121146; font-size: 15px; line-height: 1.75; overflow-wrap: anywhere; scrollbar-width: thin; scrollbar-color: #b88c5490 transparent; }
 .chapter-forward-enter-active, .chapter-forward-leave-active,
-.chapter-backward-enter-active, .chapter-backward-leave-active { transition: transform .36s cubic-bezier(.22, .61, .36, 1), opacity .32s ease; }
+.chapter-backward-enter-active, .chapter-backward-leave-active { transition: transform var(--d2) var(--e-out), opacity var(--d2) var(--e-out); }
 .chapter-forward-enter-from, .chapter-backward-leave-to { opacity: 0; transform: translateX(clamp(22px, 6vw, 64px)) scale(.975); }
 .chapter-backward-enter-from, .chapter-forward-leave-to { opacity: 0; transform: translateX(clamp(-64px, -6vw, -22px)) scale(.975); }
 .reading h3 { font: 600 clamp(24px, 4vw, 35px) var(--font-display); }
@@ -197,8 +196,7 @@ onBeforeUnmount(() => cancelAnimationFrame(frame));
 .reading dl div { display: grid; grid-template-columns: minmax(90px, 24%) 1fr; gap: 6px; padding: 6px 0; border-top: 1px solid var(--hair); }
 .reading dd { margin: 0; color: var(--t2); }
 .guide-footer { padding: 12px clamp(12px, 3vw, 30px); border-top: 1px solid var(--hair-strong); background: #101a19a3; }
-.step-arrow { position: relative; z-index: 1; width: clamp(28px, 5vw, 52px); aspect-ratio: 1; border-radius: 50%; border: 1px solid #d9ac676e; background: #241b1cdb; color: #ffdc9d; font-size: clamp(21px, 4vw, 34px); line-height: 1; }
-.step-arrow:disabled { opacity: .38; cursor: default; }
+.step-arrow { position: relative; z-index: 1; width: clamp(28px, 5vw, 52px); aspect-ratio: 1; font-size: clamp(21px, 4vw, 34px); line-height: 1; }
 .art-shop-guide { gap: clamp(8px, 2vh, 20px); inset-block: max(62px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-bottom)); pointer-events: none; }
 .art-shop-guide .guide-header, .art-shop-guide .guide-card, .art-shop-guide .step-arrow, .art-shop-guide .ginkgo-rail { pointer-events: auto; }
 .art-shop-guide .guide-close { flex-shrink: 0; }

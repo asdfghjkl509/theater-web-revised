@@ -16,7 +16,7 @@ onBeforeUnmount(() => window.removeEventListener('scroll', onScroll));
 <template>
   <header class="rail" :data-shrunk="shrunk">
     <!-- 抽象台口标记。本站不设系统名，这里不放 wordmark。 -->
-    <a class="mark" href="#/" aria-label="返回首页" @click.prevent="go('/')">
+    <a class="mark stage-feedback" href="#/" aria-label="返回首页" @click.prevent="go('/')">
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M3 21V9a9 9 0 0 1 18 0v12" />
         <path d="M3 21h18" />

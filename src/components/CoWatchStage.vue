@@ -52,7 +52,7 @@ onUnmounted(() => { disposed = true; hall?.dispose(); });
   <div ref="host" class="cw-3d" :data-ready="status === 'ready'" role="region" aria-label="可拖动的三维剧场"></div>
   <div class="cw-stage-hint" aria-live="polite">
     <span v-if="status === 'loading'">正在加载剧场…</span>
-    <button v-else-if="status === 'error'" @click="load">剧场加载失败，重试</button>
+    <button v-else-if="status === 'error'" class="stage-button" type="button" @click="load">剧场加载失败，重试</button>
     <template v-else>
       <select aria-label="我的座位" :value="seatId" @change="chooseSeat($event.target.value)">
         <option disabled value="">选择我的座位</option>

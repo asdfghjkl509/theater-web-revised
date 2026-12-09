@@ -62,8 +62,8 @@ onBeforeUnmount(() => {
     <img class="calligraphy" :src="entranceAsset('calligraphy')" alt="大状王" />
     <canvas ref="canvas" aria-hidden="true" />
     <p ref="quote" class="quote" :class="{ settled }">{{ entranceQuote }}</p>
-    <button class="skip" type="button" @click="complete">跳过动画</button>
-    <button class="skip back" type="button" @click="emit('back')">{{ backLabel }}</button>
+    <button class="stage-button skip" type="button" @click="complete">跳过动画</button>
+    <button class="stage-button skip back" data-variant="quiet" type="button" @click="emit('back')">{{ backLabel }}</button>
   </dialog>
 </template>
 
@@ -135,13 +135,8 @@ canvas { inset: 0; width: 100%; height: 100%; }
   right: max(18px, env(safe-area-inset-right));
   bottom: max(16px, env(safe-area-inset-bottom));
   padding: 10px 17px;
-  border: 1px solid #d7b87865;
-  border-radius: 3px;
-  background: #0b1510;
-  color: #e9d6af;
   font-size: .875rem;
 }
-.skip:hover, .skip:focus-visible { border-color: #e9d6af; }
 .back { right: auto; left: max(18px, env(safe-area-inset-left)); }
 @media (orientation: portrait) {
   .stage {
