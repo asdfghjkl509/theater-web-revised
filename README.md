@@ -28,6 +28,10 @@
 
 共赏需要同时运行 Vite 和 FastAPI。安装后端依赖、配置 DeepSeek 和部署反向代理的步骤见[共赏运行说明](backend/README.md)。
 
+## Cloudflare Workers 上线
+
+公网版本使用 Workers 静态资源和 SQLite Durable Objects。房间与 WebSocket 在云端运行，本地开发仍可使用 FastAPI。见[部署说明](cloudflare/README.md)。
+
 ## 本地运行
 
 在项目目录运行 npm run dev。生产构建使用 npm run build，预览使用 npm run preview。
