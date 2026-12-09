@@ -4,6 +4,7 @@ import { route } from './router';
 import AppRail from './components/AppRail.vue';
 import CurtainWipe from './components/CurtainWipe.vue';
 import Home from './pages/Home.vue';
+import Opening from './pages/Opening.vue';
 import Shop from './pages/Shop.vue';
 
 // 入席页面独立加载。
@@ -20,6 +21,8 @@ const CoWatch = defineAsyncComponent(() => import('./pages/CoWatch.vue'));
 
 const page = computed(() => {
   switch (route.value.name) {
+    case 'opening':
+      return Opening;
     case 'watch':
       return CoWatch;
     case 'hall':
@@ -40,6 +43,7 @@ const initialSeat = computed(() => route.value.name === 'shop-seat' ? route.valu
 
 const TITLES = {
   home: '入席',
+  opening: '剧场开场动画',
   watch: '多人实时 AI 导赏',
   hall: '大剧场 · 选座',
   shop: '辛吉路的画材店 · 小剧场',
@@ -58,7 +62,7 @@ watch(
 </script>
 
 <template>
-  <AppRail v-if="route.name !== 'watch' && route.name !== 'home'" />
+  <AppRail v-if="!['watch', 'home', 'opening'].includes(route.name)" />
   <main>
     <component :is="page" :initial-seat="initialSeat" :animate-seat="route.animateSeat" v-bind="route.name === 'hall' ? { grandEntrance: route.grandEntrance } : {}" />
   </main>

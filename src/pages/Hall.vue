@@ -21,7 +21,7 @@ const showEntrance = ref(props.grandEntrance);
 const replaying = ref(false);
 const backPath = ['/', '/experiences'].includes(history.state?.previousPath)
   ? history.state.previousPath : '/venues';
-const backLabel = backPath === '/venues' ? '返回剧场选择' : '返回开场';
+const backLabel = backPath === '/venues' ? '返回剧场选择' : '返回剧目选择';
 
 function replayEntrance() {
   replaying.value = true;

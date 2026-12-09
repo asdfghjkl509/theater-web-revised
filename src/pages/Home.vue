@@ -59,11 +59,6 @@ function closePanel() {
   backTo(history.state?.previousPath === '/' ? '/' : '/experiences');
 }
 
-async function resetOpening() {
-  await go('/');
-  select(0);
-}
-
 function syncPanel() {
   if (panel.value && !dialog.value.open) dialog.value.showModal();
   if (!panel.value && dialog.value.open) dialog.value.close();
@@ -85,7 +80,7 @@ watch(panel, syncPanel, { flush: 'post' });
 
     <header class="opening-header">
       <nav aria-label="主导航">
-        <button class="stage-button" type="button" @click="resetOpening"><span aria-hidden="true">← </span>返回开场</button>
+        <button class="stage-button" type="button" @click="go('/opening')"><span aria-hidden="true">← </span>返回开场</button>
         <button class="stage-button" type="button" @click="go('/venues')">戏剧舞台</button>
         <button class="stage-button" type="button" @click="go('/music')">音乐声场</button>
         <button class="stage-button" type="button" @click="go('/about')">关于我们</button>

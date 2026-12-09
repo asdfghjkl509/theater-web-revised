@@ -79,7 +79,7 @@ const leaves = Array.from({ length: 5 }, (_, i) => ({
 
 <template>
   <div class="lamp grain shop" data-venue="small" :class="{ admission: admissionOnly }">
-    <LightButton v-if="!admissionOnly" class="shop-back" variant="quiet" @click="backTo(openingPath)">返回开场</LightButton>
+    <LightButton v-if="!admissionOnly" class="shop-back" variant="quiet" @click="backTo(openingPath)">返回剧目选择</LightButton>
     <template v-if="!admissionOnly">
     <!-- 银杏飘落 -->
     <svg
