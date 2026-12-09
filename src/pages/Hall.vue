@@ -1,15 +1,19 @@
 <script setup>
 /* 大剧场 · 入席。沿用既有的 theater.js 三维流程（二维选座 → 确认 → 推镜入席），
  * 这里只负责新的外壳、选座图与落座后的面板。 */
-import { reactive, ref, computed, onMounted, onBeforeUnmount, shallowRef } from 'vue';
+import { reactive, ref, computed, nextTick, onMounted, onBeforeUnmount, shallowRef, watch } from 'vue';
 import { createTheater } from '../theater';
 import { describeSeat } from '../seats';
-import { go, backTo } from '../router';
+import { go, backTo, enterWatchRoom } from '../router';
 import SectionHead from '../components/SectionHead.vue';
 import TicketBar from '../components/TicketBar.vue';
 import LightButton from '../components/LightButton.vue';
 import GrandEntrance from '../components/GrandEntrance.vue';
 import StageSnow from '../components/StageSnow.vue';
+import ChapterGuide from '../components/ChapterGuide.vue';
+import { rememberWatchSeat } from '../watchSeats';
+import CoWatchEntry from '../components/CoWatchEntry.vue';
+import GuideAudio from '../components/GuideAudio.vue';
 import { entranceAsset, entranceQuote } from '../grandEntrance';
 
 const props = defineProps({ grandEntrance: Boolean });
@@ -50,11 +54,14 @@ const ui = reactive({
 });
 
 const settings = ref(false);
-const extras = [
-  { title: 'AI 艺术导赏', body: 'AI 艺术导赏尚未接入。' },
-  { title: '实时共赏', body: '多人共赏尚未接入。' },
-  { title: '探索艺术', to: '/shop' },
-];
+const guideOpen = ref(false);
+const guideTrigger = ref();
+const ticketBar = ref();
+const ticketHeight = ref(0);
+const audioTracks = reactive({});
+const moduleButtons = ref();
+const moduleClose = ref();
+const dockOpen = ref(false);
 const picked = computed(() => ui.seats.find((s) => s.id === pickedId.value) || null);
 const floors = computed(() =>
   [0, 1, 2].map((level) => ({
@@ -125,13 +132,71 @@ function backToMap() {
 }
 
 onMounted(loadMap);
-onBeforeUnmount(() => { active = false; theater.value?.dispose(); });
+onBeforeUnmount(() => {
+  active = false;
+  theater.value?.dispose();
+  Object.values(audioTracks).forEach((track) => URL.revokeObjectURL(track.url));
+});
 
 const onMap = computed(() => ui.state === 'MAP');
+
+watch(() => ui.state, (state) => {
+  if (state === 'MODULE_READY') rememberWatchSeat('grand', ui.context.seatId);
+  if (state !== 'MODULE_READY') {
+    guideOpen.value = false;
+    panel.value = '';
+  }
+});
+
+function chooseAudio(id, file) {
+  const previous = audioTracks[id];
+  audioTracks[id] = { url: URL.createObjectURL(file), name: file.name };
+  if (previous) URL.revokeObjectURL(previous.url);
+}
+
+watch(ticketBar, (ticket, _, onCleanup) => {
+  if (!ticket) return;
+  const measure = () => { ticketHeight.value = ticket.$el.offsetHeight; };
+  const observer = new ResizeObserver(measure);
+  measure();
+  observer.observe(ticket.$el);
+  onCleanup(() => observer.disconnect());
+}, { flush: 'post' });
+
+async function closeGuide() {
+  dockOpen.value = false;
+  guideOpen.value = false;
+  await nextTick();
+  guideTrigger.value?.focus();
+}
+
+function openGuide() {
+  settings.value = false;
+  dockOpen.value = false;
+  guideOpen.value = true;
+}
+
+async function openModule(title) {
+  panel.value = title;
+  await nextTick();
+  moduleClose.value?.focus();
+}
+
+async function closeModule() {
+  const title = panel.value;
+  panel.value = '';
+  await nextTick();
+  [...(moduleButtons.value?.children || [])].find((button) => button.textContent.trim() === title)?.focus();
+}
+
+function toggleSettings() {
+  settings.value = !settings.value;
+  if (settings.value) guideOpen.value = false;
+}
 </script>
 
 <template>
-  <div class="hall" :data-state="ui.state">
+  <div class="hall" :data-state="ui.state" :style="{ '--hall-ticket-height': ticketHeight + 'px' }">
     <div v-if="onMap" class="map-background" :style="backdrop" aria-hidden="true">
       <StageSnow v-if="!showEntrance" />
     </div>
@@ -231,26 +296,37 @@ const onMap = computed(() => ui.state === 'MAP');
       <LightButton variant="quiet" @click="theater?.skip()">跳过开场</LightButton>
     </div>
 
-    <div v-if="ui.state === 'MODULE_READY'" class="seat-look">
+    <div v-if="ui.state === 'MODULE_READY' && !guideOpen" class="seat-look">
       <span>拖动环看</span>
       <LightButton variant="quiet" @click="theater?.lookAtStage()">看向舞台</LightButton>
     </div>
+    <nav v-if="ui.state === 'MODULE_READY' && !guideOpen && !panel" ref="moduleButtons" class="hall-modules"
+      aria-label="落座功能" :data-reduced="ui.reduced">
+      <button ref="guideTrigger" type="button" @click="openGuide">故事梗概</button>
+      <button type="button" @click="panel = '多人实时 AI 导赏'">多人实时 AI 导赏</button>
+      <button type="button" @click="openModule('一起听')">一起听</button>
+    </nav>
+    <Transition name="guide">
+      <ChapterGuide v-if="ui.state === 'MODULE_READY' && guideOpen" :reduced="ui.reduced" :tracks="audioTracks"
+        @choose="chooseAudio" @close="closeGuide" />
+    </Transition>
+
+    <CoWatchEntry v-if="panel === '多人实时 AI 导赏'" venue="grand"
+      @close="closeModule" @joined="enterWatchRoom" />
 
     <!-- ── 模块说明 ───────────────────────────── -->
     <div
-      v-if="panel"
+      v-if="panel === '一起听'"
       class="modal"
       role="dialog"
-      aria-modal="true"
       :aria-label="panel"
-      @click.self="panel = ''"
-      @keydown.esc="panel = ''"
+      @click.self="closeModule"
+      @keydown.esc="closeModule"
     >
       <article>
-        <button class="close" autofocus @click="panel = ''">关闭 ×</button>
+        <button ref="moduleClose" type="button" class="close" @click="closeModule">关闭 ×</button>
         <h2 class="t-d2">{{ panel }}</h2>
-        <p class="t-body">{{ extras.find((m) => m.title === panel)?.body }}</p>
-        <LightButton @click="panel = ''">返回剧场</LightButton>
+        <GuideAudio v-if="panel === '一起听'" class="listen-player" chapter="listen" :tracks="audioTracks" @choose="chooseAudio" />
       </article>
     </div>
 
@@ -258,16 +334,28 @@ const onMap = computed(() => ui.state === 'MAP');
     <aside v-if="settings && ui.state === 'MODULE_READY'" class="hall-settings">
       <label><input type="checkbox" v-model="ui.reduced"> 减少镜头动态</label>
       <label><input type="checkbox" v-model="ui.lowQuality" @change="theater.quality()"> 节能画质</label>
-      <LightButton v-for="m in extras" :key="m.title" @click="settings = false; m.to ? go(m.to) : (panel = m.title)">{{ m.title }}</LightButton>
+      <LightButton @click="settings = false; go('/shop')">探索艺术</LightButton>
     </aside>
     <TicketBar
-      v-if="ui.state === 'MODULE_READY'"
+      v-if="ui.state === 'MODULE_READY' && !guideOpen"
+      ref="ticketBar"
+      class="hall-ticket"
       :seat="picked"
       :total="ui.seats.length"
       hint="请选择一个席位"
     >
-      <LightButton :aria-expanded="settings" @click="settings = !settings">探索与设置</LightButton><LightButton @click="settings = false; backToMap()">返回选座</LightButton>
+      <LightButton :aria-expanded="settings" @click="toggleSettings">探索与设置</LightButton><LightButton @click="settings = false; backToMap()">返回选座</LightButton>
     </TicketBar>
+    <div v-if="ui.state === 'MODULE_READY' && guideOpen" class="guide-dock" :data-open="dockOpen" :data-reduced="ui.reduced">
+      <button class="dock-handle" type="button" :aria-expanded="dockOpen" aria-controls="guide-seat-actions" @click="dockOpen = !dockOpen">
+        <span class="dock-grip" aria-hidden="true"></span>
+        <span class="dock-label">{{ dockOpen ? '收起席位操作' : '显示席位与返回操作' }}</span>
+      </button>
+      <div id="guide-seat-actions" class="dock-content">
+        <p>席位 · {{ picked?.label }}</p>
+        <LightButton variant="quiet" @click="backToMap">返回选座</LightButton>
+      </div>
+    </div>
     <Transition name="entrance">
       <GrandEntrance v-if="showEntrance" :back-label="replaying ? '返回选座' : '返回剧场选择'" @complete="closeEntrance" @back="replaying ? closeEntrance() : backTo('/venues')" />
     </Transition>
@@ -277,6 +365,10 @@ const onMap = computed(() => ui.state === 'MAP');
 <style scoped>
 .hall-settings { position: absolute; z-index: 6; right: var(--gutter); top: 120px; display: grid; gap: var(--s3); background: var(--ink-950); border: 1px solid var(--hair); padding: var(--s4); }
 .hall {
+  --hall-glass: linear-gradient(155deg, #d2dfd224, #101a19a3 52%, #0a1113bd);
+  --hall-glass-border: #f9e5b44d;
+  --hall-glass-filter: blur(13px) saturate(.88);
+  --hall-glass-shadow: 0 18px 58px #02050780, inset 0 1px #fff1cc26;
   position: fixed;
   inset: 0;
   background: var(--ink-950);
@@ -355,11 +447,11 @@ const onMap = computed(() => ui.state === 'MAP');
   width: min(100%, 1010px);
   margin-inline: auto;
   padding: clamp(8px, 1.7vh, 20px) clamp(12px, 4vw, 46px);
-  border: 1px solid #f9e5b44d;
+  border: 1px solid var(--hall-glass-border);
   border-radius: 18px;
-  background: linear-gradient(155deg, #d2dfd224, #101a19a3 52%, #0a1113bd);
-  backdrop-filter: blur(13px) saturate(.88);
-  box-shadow: 0 18px 58px #02050780, inset 0 1px #fff1cc26;
+  background: var(--hall-glass);
+  backdrop-filter: var(--hall-glass-filter);
+  box-shadow: var(--hall-glass-shadow);
 }
 .picker > :not(.plan-scroll) { flex-shrink: 0; }
 .picker :deep(.head) { padding-bottom: 5px; gap: 0; }
@@ -559,6 +651,51 @@ const onMap = computed(() => ui.state === 'MAP');
 .seat-look button {
   pointer-events: auto;
 }
+.hall-modules { position: absolute; z-index: 4; inset: auto 0 calc(var(--hall-ticket-height) + clamp(18px, 8.5vh, 72px)); margin-inline: auto; width: min(660px, calc(100% - 2 * var(--gutter))); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(6px, 2vw, 16px); }
+.hall-modules:not([data-reduced='true']) { animation: reveal-map .45s both; }
+.hall-modules button { min-height: 64px; padding: 8px 4px; border: 1px solid #e8c88b73; border-radius: 11px; background: linear-gradient(150deg, #4e363ac7, #141215d9); backdrop-filter: blur(14px); box-shadow: 0 8px 28px #0008, inset 0 1px #ffe7b331; color: #ffe6bc; font: 600 clamp(12px, 2.2vw, 19px) var(--font-display); }
+.hall-modules button:hover, .hall-modules button:focus-visible { border-color: var(--brass-400); background: #573e37e8; }
+.listen-player { width: 100%; }
+.guide-dock { position: absolute; z-index: 7; inset: auto 0 0; height: 30px; pointer-events: none; }
+.dock-handle { display: block; position: relative; width: 100%; height: 100%; pointer-events: auto; }
+.dock-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.dock-grip { display: none; width: 38px; height: 3px; border-radius: 4px; background: #e1c28f9e; margin-inline: auto; }
+.dock-content {
+  position: absolute;
+  inset: auto 0 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: min(540px, calc(100% - 24px));
+  margin-inline: auto;
+  padding: 3px 10px 3px 15px;
+  border: 1px solid var(--hall-glass-border);
+  border-radius: 12px;
+  background: linear-gradient(#101a1980, #101a1980), var(--hall-glass);
+  backdrop-filter: var(--hall-glass-filter);
+  box-shadow: var(--hall-glass-shadow);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(9px);
+  font-size: 13px;
+}
+.dock-content :deep(button) { white-space: nowrap; padding-block: 8px; }
+.guide-dock:not([data-reduced='true']) .dock-content { transition: opacity .2s, transform .2s, visibility .2s; }
+.guide-dock[data-open='true'] .dock-content,
+.guide-dock:has(:focus-visible) .dock-content { opacity: 1; visibility: visible; transform: none; pointer-events: auto; }
+@media (hover: hover) {
+  .guide-dock:hover .dock-content { opacity: 1; visibility: visible; transform: none; pointer-events: auto; }
+}
+@media (hover: none) {
+  .dock-grip { display: block; }
+}
+.guide-enter-active:not([data-reduced='true']) { transition: opacity .35s ease, transform .35s ease; }
+.guide-enter-from:not([data-reduced='true']) { opacity: 0; transform: translateY(10px); }
+@media (orientation: landscape) and (max-height: 540px) {
+  .seat-look { top: 42px; }
+  .seat-look :deep(button) { min-height: 30px; padding-block: 4px; }
+}
 
 /* ── 模块弹层 ───────────────────────────────── */
 .modal {
@@ -608,6 +745,8 @@ article {
 }
 @media (max-width: 520px) {
   .map-actions { justify-content: center; }
+  .hall-ticket :deep(.acts) { flex: 0 0 auto; gap: 6px; }
+  .hall-ticket :deep(.acts button) { padding: 8px; white-space: nowrap; }
 }
 @media (max-height: 540px) {
   .atlas { padding-top: 44px; }

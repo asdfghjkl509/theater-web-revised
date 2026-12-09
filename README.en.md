@@ -22,6 +22,12 @@ Pick a seat on the floor plan to enter the theater and see the stage from that s
 
 ![Selecting and taking a seat in the Small Theater](docs/media/small-seat-demo.gif)
 
+## Live co-watching and AI guidance
+
+Create or join a room from a theater seat, or open `/#/watch`. WebSocket synchronizes the selected work, progress, chapters, and chat. Each viewer controls a 3D camera from their own seat and can toggle on-stage chat messages.
+
+Co-watching requires both Vite and FastAPI. See the [co-watching setup](backend/README.md) for backend dependencies, DeepSeek configuration, and reverse proxy setup.
+
 ## Running locally
 
 From the project directory, run `npm run dev`. Use `npm run build` for a production build and `npm run preview` to preview it.

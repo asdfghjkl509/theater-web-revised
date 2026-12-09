@@ -1,0 +1,27 @@
+[
+  {
+    "id": "shop",
+    "venue": "small",
+    "title": "辛吉路的画材店",
+    "form": "环境式音乐剧",
+    "duration": 90,
+    "source": "项目整理 ·《辛吉路的画材店》章节导赏",
+    "summary": "卡路回到辛吉留下的画材店。现实、童年与漫画三条叙事线在同一个空间展开。",
+    "stills": [],
+    "genre": "音乐剧",
+    "recommendation": "画材店中的近距离表演，以及灯光和演员调度如何连接漫画、童年与现实。"
+  },
+  {
+    "id": "trial",
+    "venue": "grand",
+    "title": "大状王",
+    "form": "粤语音乐剧",
+    "duration": 90,
+    "media": "/api/media/trial",
+    "source": "项目整理 ·《大状王》章节导赏",
+    "summary": "粤语音乐剧以公堂传奇为框架，让方唐镜在重遇童年伙伴与追查冤案的过程中面对旧事。",
+    "stills": [],
+    "genre": "音乐剧",
+    "recommendation": "粤语说书、庭辩与音乐剧唱段如何在三场公堂戏之间逐步推动剧情。"
+  }
+]

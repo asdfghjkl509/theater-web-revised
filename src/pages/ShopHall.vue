@@ -2,13 +2,18 @@
 /* 小剧场 · 厅内选座与入座。
  * 交互取舍：三维里点一张椅子就直接推镜落座（一个动作完成「选座+入座」），
  * 两步式的「选座 → 确认入席」留给 #/shop 的平面座位图。 */
-import { reactive, ref, computed, onMounted, onBeforeUnmount, shallowRef, watch } from 'vue';
+import { reactive, ref, computed, nextTick, onMounted, onBeforeUnmount, shallowRef, watch } from 'vue';
 import { createShopHall } from '../shop3d';
 import { loadSeats, seatLabel, ZONES } from '../seatData';
-import { backTo, replace } from '../router';
+import { backTo, replace, enterWatchRoom } from '../router';
 import SeatPlan from '../components/SeatPlan.vue';
 import TicketBar from '../components/TicketBar.vue';
 import LightButton from '../components/LightButton.vue';
+import ChapterGuide from '../components/ChapterGuide.vue';
+import { rememberWatchSeat } from '../watchSeats';
+import CoWatchEntry from '../components/CoWatchEntry.vue';
+import GuideAudio from '../components/GuideAudio.vue';
+import * as artShopGuide from '../artShopGuide';
 
 const props = defineProps({ initialSeat: { type: String, default: '' }, animateSeat: Boolean });
 
@@ -17,6 +22,14 @@ const hall = shallowRef(null);
 const planData = ref(null);
 const planOpen = ref(false);
 const settings = ref(false);
+const guideOpen = ref(false);
+const guideTrigger = ref();
+const moduleButtons = ref();
+const moduleClose = ref();
+const panel = ref('');
+const ticketBar = ref();
+const ticketHeight = ref(0);
+const audioTracks = reactive({});
 const entryPath = history.state?.previousPath;
 const fromPlan = !!props.initialSeat && ['/shop', '/shop/admission'].includes(entryPath);
 let active = true;
@@ -58,6 +71,38 @@ function leaveSeat() {
   syncUrl('');
 }
 
+function openGuide() {
+  planOpen.value = false;
+  settings.value = false;
+  guideOpen.value = true;
+}
+
+async function closeGuide() {
+  guideOpen.value = false;
+  await nextTick();
+  guideTrigger.value?.focus();
+}
+
+async function openModule(title) {
+  settings.value = false;
+  panel.value = title;
+  await nextTick();
+  moduleClose.value?.focus();
+}
+
+async function closeModule() {
+  const title = panel.value;
+  panel.value = '';
+  await nextTick();
+  [...(moduleButtons.value?.children ?? [])].find(button => button.textContent.trim() === title)?.focus();
+}
+
+function chooseAudio(id, file) {
+  const previous = audioTracks[id];
+  audioTracks[id] = { url: URL.createObjectURL(file), name: file.name };
+  if (previous) URL.revokeObjectURL(previous.url);
+}
+
 function backFromHall() {
   settings.value = false;
   if (fromPlan) backTo(entryPath);
@@ -92,13 +137,30 @@ watch(() => props.initialSeat, (id) => {
   else hall.value.standUp();
 });
 watch(() => ui.state, (state) => {
+  if (state === 'SEATED') rememberWatchSeat('small', ui.selected);
   if (state === 'SEATED_SWEEP' || state === 'SEATED') syncUrl(ui.selected);
+  if (state !== 'SEATED') {
+    guideOpen.value = false;
+    panel.value = '';
+  }
 });
-onBeforeUnmount(() => { active = false; hall.value?.dispose(); });
+watch(ticketBar, (ticket, _, onCleanup) => {
+  if (!ticket) return;
+  const measure = () => { ticketHeight.value = ticket.$el.offsetHeight; };
+  const observer = new ResizeObserver(measure);
+  measure();
+  observer.observe(ticket.$el);
+  onCleanup(() => observer.disconnect());
+}, { flush: 'post' });
+onBeforeUnmount(() => {
+  active = false;
+  hall.value?.dispose();
+  Object.values(audioTracks).forEach(({ url }) => URL.revokeObjectURL(url));
+});
 </script>
 
 <template>
-  <div class="hall-page">
+  <div class="hall-page" :style="{ '--hall-ticket-height': ticketHeight + 'px' }">
     <div ref="host" class="canvas-host" :data-state="ui.state"></div>
     <div class="edge-vignette" aria-hidden="true"></div>
 
@@ -150,20 +212,27 @@ onBeforeUnmount(() => { active = false; hall.value?.dispose(); });
 
     <LightButton v-if="ui.state === 'SEATED_SWEEP'" class="intro-skip" @click="hall?.finishSeatedSweep()">跳过环视</LightButton>
 
-    <!-- 落座后 -->
-    <transition name="rise">
-      <div v-if="ui.state === 'SEATED'" class="seated">
-        <div class="seated-info">
+    <nav v-if="ui.state === 'SEATED' && !guideOpen && !panel && !planOpen" ref="moduleButtons"
+      class="hall-modules" aria-label="落座功能">
+      <button ref="guideTrigger" type="button" @click="openGuide">故事梗概</button>
+      <button type="button" @click="panel = '多人实时 AI 导赏'">多人实时 AI 导赏</button>
+      <button type="button" @click="openModule('一起听')">一起听</button>
+    </nav>
 
+    <CoWatchEntry v-if="panel === '多人实时 AI 导赏'" venue="small"
+      @close="closeModule" @joined="enterWatchRoom" />
 
-          <em class="t-sm">按住拖动可左右环视</em>
-        </div>
-
-      </div>
-    </transition>
+    <div v-if="panel === '一起听'" class="module-overlay" role="dialog" aria-modal="true" :aria-label="panel"
+      @click.self="closeModule" @keydown.esc.stop="closeModule">
+      <article class="module-panel">
+        <button ref="moduleClose" class="module-close" type="button" @click="closeModule">关闭 ×</button>
+        <h2 class="t-d2">{{ panel }}</h2>
+        <GuideAudio v-if="panel === '一起听'" chapter="listen" :tracks="audioTracks" @choose="chooseAudio" />
+      </article>
+    </div>
 
     <!-- 平面图抽屉：三维里不好精确点选时用它定位 -->
-    <aside v-if="ui.state === 'CHOOSING' || ui.state === 'SEATED'" class="plan-drawer" :data-open="planOpen">
+    <aside v-if="!guideOpen && !panel && (ui.state === 'CHOOSING' || ui.state === 'SEATED')" class="plan-drawer" :data-open="planOpen">
       <button class="plan-toggle" :aria-expanded="planOpen" @click="planOpen = !planOpen">
         <span>{{ planOpen ? '收起平面图' : '平面图选座' }}</span>
       </button>
@@ -187,7 +256,8 @@ onBeforeUnmount(() => { active = false; hall.value?.dispose(); });
       <label><input type="checkbox" v-model="ui.lowQuality" @change="hall?.setQuality(ui.lowQuality)"> 节能画质</label>
     </aside>
     <TicketBar
-      v-if="ui.state === 'CHOOSING' || ui.state === 'SEATED'"
+      v-if="!guideOpen && !panel && (ui.state === 'CHOOSING' || ui.state === 'SEATED')"
+      ref="ticketBar"
       :seat="current"
       :total="ui.seats.length"
       hint="点击任意座位即可入座"
@@ -199,11 +269,19 @@ onBeforeUnmount(() => { active = false; hall.value?.dispose(); });
       <LightButton v-else variant="quiet" @click="backFromHall">返回上一步</LightButton>
       <LightButton variant="quiet" :aria-expanded="settings" @click="settings = !settings">设置</LightButton>
     </TicketBar>
+    <Transition :css="!ui.reduced" name="fade">
+      <ChapterGuide v-if="ui.state === 'SEATED' && guideOpen" :art-shop="artShopGuide" :reduced="ui.reduced"
+        :tracks="audioTracks" @choose="chooseAudio" @close="closeGuide" />
+    </Transition>
   </div>
 </template>
 
 <style scoped>
 .hall-page {
+  --hall-glass: linear-gradient(150deg, #c7af862b, #211b17b8 54%, #120f0fe0);
+  --hall-glass-border: #f9e5b45c;
+  --hall-glass-filter: blur(13px) saturate(.9);
+  --hall-glass-shadow: 0 18px 58px #100b0780, inset 0 1px #fff1cc26;
   position: fixed;
   inset: 0;
   background: var(--ink-950);
@@ -326,6 +404,13 @@ onBeforeUnmount(() => { active = false; hall.value?.dispose(); });
   font-style: normal;
   color: var(--t3);
 }
+
+.hall-modules { position: absolute; z-index: 4; inset: auto 0 calc(var(--hall-ticket-height) + clamp(18px, 8.5vh, 72px)); margin-inline: auto; width: min(660px, calc(100% - 2 * var(--gutter))); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(6px, 2vw, 16px); }
+.hall-modules button { min-height: 64px; padding: 8px 4px; border: 1px solid #e8c88b73; border-radius: 11px; background: linear-gradient(150deg, #4e363ac7, #141215d9); backdrop-filter: blur(14px); box-shadow: 0 8px 28px #0008, inset 0 1px #ffe7b331; color: #ffe6bc; font: 600 clamp(12px, 2.2vw, 19px) var(--font-display); }
+.hall-modules button:is(:hover, :focus-visible) { border-color: var(--brass-400); background: #573e37e8; }
+.module-overlay { position: absolute; inset: 0; z-index: var(--z-modal); display: grid; place-items: center; background: var(--veil); backdrop-filter: blur(10px); padding: var(--gutter); }
+.module-panel { position: relative; display: grid; gap: var(--s5); width: min(600px, 100%); padding: 48px clamp(16px, 4vw, 30px) 24px; border: 1px solid var(--hall-glass-border); border-radius: 18px; background: var(--hall-glass); box-shadow: var(--hall-glass-shadow); }
+.module-close { position: absolute; top: 12px; right: 14px; padding: 6px 10px; font-size: var(--fs-sm); color: var(--t2); }
 
 /* ── 平面图抽屉 ───────────────────────────── */
 .plan-drawer {

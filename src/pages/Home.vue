@@ -81,6 +81,7 @@ onBeforeUnmount(() => { disposed = true; arrival?.dispose(); });
         <div v-if="panel === 'venues'" class="venues">
           <button class="choice" type="button" @click="enter('/hall')"><strong>大剧场</strong><span>选择我的席位 ↗</span></button>
           <button class="choice" type="button" @click="enter('/shop/admission')"><strong>小剧场</strong><span>选择我的席位 ↗</span></button>
+          <button class="choice" type="button" @click="enter('/watch')"><strong>多人实时 AI 导赏</strong><span>创建或加入共赏房间 ↗</span></button>
         </div>
         <p v-else>音乐作品库筹备中。</p>
       </div>

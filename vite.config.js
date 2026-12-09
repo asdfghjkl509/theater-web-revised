@@ -1,7 +1,14 @@
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
 
+const proxy = {
+  '/api': 'http://127.0.0.1:8010',
+  '/ws': { target: 'ws://127.0.0.1:8010', ws: true },
+};
+
 export default defineConfig({
+  server: { proxy },
+  preview: { proxy },
   plugins: [vue()],
   optimizeDeps: {
     // three 必须排除预打包：DRACOLoader 用 `new URL('../libs/draco/…', import.meta.url)`

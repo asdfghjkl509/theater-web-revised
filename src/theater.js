@@ -8,7 +8,7 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 
-export async function createTheater(host, ui) {
+export async function createTheater(host, ui, { watchRoom = false } = {}) {
  const renderer=new T.WebGLRenderer({antialias:true});
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.toneMapping=T.ACESFilmicToneMapping;
  host.appendChild(renderer.domElement);
@@ -121,7 +121,20 @@ export async function createTheater(host, ui) {
  } function skip(){if(['LOADING','CAMERA_TRANSITION'].includes(ui.state))return;overviewNow();setState('SEAT_SELECTION')}
  function reset(){ui.context.viewMode='selection';ui.selected='';overviewNow();setState('SEAT_SELECTION')}
  function replay(){overviewNow();setState('BLACK_SCREEN')}
- overviewNow();setState('SEAT_SELECTION');
+ function chooseWatchSeat(id) {
+  const seat = byId.get(id);
+  if (!seat) return;
+  const { eye } = seatPose(seat.blender_matrix, seat.level);
+  entrances.setSeatDoor(seat.level, seat.position.x, 1);
+  camera.position.copy(eye);
+  lookAtStage();
+ }
+ overviewNow();
+ if (watchRoom) {
+  camera.position.set(0, 3.4, 4);
+  camera.lookAt(stage);
+  setState('MODULE_READY');
+ } else setState('SEAT_SELECTION');
  let last=performance.now()/1000; // THREE.Clock 自 0.186 起弃用，自己算 delta
  function animate(){if(disposed)return;frame=requestAnimationFrame(animate);const now=performance.now()/1000;const dt=now-last;last=now;elapsed+=dt;
  if(ui.state==='BLACK_SCREEN'&&elapsed>(ui.reduced?.05:.8))setState('LIGHT_REVEAL');
@@ -130,7 +143,7 @@ export async function createTheater(host, ui) {
  if(ui.reduced&&ui.state==='LIGHT_REVEAL')reveal=1;
  for(const material of setMaterials)material.color.setScalar(Math.min(1,reveal));
  const seated=['CAMERA_TRANSITION','STAGE_VIEW','MODULE_READY'].includes(ui.state);
- const houseTarget=seated?.015:1;
+ const houseTarget=watchRoom?.42:seated?.015:1;
  houseLevel=ui.reduced?houseTarget:T.MathUtils.damp(houseLevel,houseTarget,4,dt);
  lights.forEach((l,i)=>l.intensity=35*Math.max(0,Math.min(1,(reveal*1.6-i*.18)))*houseLevel);ambient.intensity=reveal*.35*houseLevel;scene.environmentIntensity=reveal*.4*houseLevel;
  if(ui.state==='CAMERA_TRANSITION'){const t=Math.min(1,elapsed/transition.duration),ease=t*t*(3-2*t);entrances.setSeatDoor(transition.seat.level,transition.seat.position.x,ease);camera.position.copy(transition.curve.getPoint(ease));controls.target.copy(transition.look).lerp(stage,ease);camera.lookAt(controls.target);if(t===1)setState('STAGE_VIEW')}
@@ -138,7 +151,7 @@ export async function createTheater(host, ui) {
  updateStageSnow?.(dt,canLook(),ui.reduced);
  if(!['MAP','MAP_LOADING','SEAT_SELECTION'].includes(ui.state))renderer.render(scene,camera);
  }animate();
- return {select,skip,reset,replay,lookAtStage,dispose,quality:()=>renderer.setPixelRatio(ui.lowQuality?1:Math.min(devicePixelRatio,1.5))};
+ return {select,chooseWatchSeat,seats,skip,reset,replay,lookAtStage,dispose,quality:()=>renderer.setPixelRatio(ui.lowQuality?1:Math.min(devicePixelRatio,1.5))};
  }catch(error){dispose();throw error}
 }
 function seatLabel(id,i){const main=id.match(/Row_(\d+)_Seat_(-?\d+)_(\d+)/);if(main)return `主层${main[2]==='-1'?'左':'右'}区 · ${Number(main[1])} 排 · ${Number(main[3])+1} 座`;return `${id.includes('Box')?'包厢':'楼座'} · ${id.replace(/^SEAT_/, '').replaceAll('_',' ')}`}

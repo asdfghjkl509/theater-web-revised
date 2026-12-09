@@ -16,6 +16,7 @@ function parse(hash) {
 
   if (seg.length === 0) return { name: 'home', path, params: {} };
   if (['/experiences', '/venues', '/music'].includes(path)) return { name: 'home', path, params: {} };
+  if (seg[0] === 'watch') return { name: 'watch', path, params: {} };
   if (seg[0] === 'hall') return { name: 'hall', path, params: {} };
   if (seg[0] === 'shop') {
     if (seg[1] === 'hall') return { name: 'shop-hall', path, params: {} };
@@ -54,6 +55,13 @@ export function backTo(path) {
   if (curtain.value === 'closing') return;
   if (history.state?.previousPath === path) history.back();
   else replace(path);
+}
+
+export function enterWatchRoom(session) {
+  sessionStorage.setItem('theater-room', JSON.stringify(session));
+  history.pushState({ previousPath: current.value.path }, '', '#/watch');
+  current.value = parse('#/watch');
+  window.scrollTo({ top: 0, behavior: 'instant' });
 }
 
 export async function go(to, { animateSeat = false, grandEntrance = false } = {}) {

@@ -22,6 +22,12 @@
 
 ![小剧场选座与入座动画](docs/media/small-seat-demo.gif)
 
+## 多人实时 AI 导赏
+
+落座后可创建或加入共赏房间，也可从 `/#/watch` 直接进入。WebSocket 同步作品、进度、艺术节点和聊天，3D 视角跟随各自选座。导赏支持 AI 解读、同类推荐和纠错，房间成员可独立开关弹幕。
+
+共赏需要同时运行 Vite 和 FastAPI。安装后端依赖、配置 DeepSeek 和部署反向代理的步骤见[共赏运行说明](backend/README.md)。
+
 ## 本地运行
 
 在项目目录运行 npm run dev。生产构建使用 npm run build，预览使用 npm run preview。
