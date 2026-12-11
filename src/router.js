@@ -1,7 +1,6 @@
 /* 极简 hash 路由 + 幕布转场。不引入 vue-router。
  *
  *   #/                  首页
- *   #/opening           剧场开场动画
  *   #/hall              大剧场 · 入席
  *   #/shop              小剧场 · 辛吉路的画材店
  *   #/shop/hall         小剧场 · 厅内选座（三维）
@@ -16,7 +15,6 @@ function parse(hash) {
   const seg = path.split('/').filter(Boolean);
 
   if (seg.length === 0) return { name: 'home', path, params: {} };
-  if (path === '/opening') return { name: 'opening', path, params: {} };
   if (['/experiences', '/venues', '/music', '/about'].includes(path)) return { name: 'home', path, params: {} };
   if (seg[0] === 'watch') return { name: 'watch', path, params: {} };
   if (seg[0] === 'hall') return { name: 'hall', path, params: {} };
@@ -103,7 +101,7 @@ export async function go(to, { animateSeat = false, grandEntrance = false } = {}
 /** 面包屑：不含系统名，只有层级。 */
 export const crumbs = computed(() => {
   const n = current.value.name;
-  if (n === 'home' || n === 'opening') return [];
+  if (n === 'home') return [];
   if (n === 'hall') return [{ label: '大剧场', to: '/hall' }];
   const base = [{ label: '小剧场', to: '/shop' }];
   if (n === 'shop' && current.value.path === '/shop/admission') return [...base, { label: '入席' }];

@@ -4,7 +4,6 @@ import { route } from './router';
 import AppRail from './components/AppRail.vue';
 import CurtainWipe from './components/CurtainWipe.vue';
 import Home from './pages/Home.vue';
-import Opening from './pages/Opening.vue';
 import Shop from './pages/Shop.vue';
 
 // 入席页面独立加载。
@@ -21,8 +20,6 @@ const CoWatch = defineAsyncComponent(() => import('./pages/CoWatch.vue'));
 
 const page = computed(() => {
   switch (route.value.name) {
-    case 'opening':
-      return Opening;
     case 'watch':
       return CoWatch;
     case 'hall':
@@ -42,8 +39,6 @@ const page = computed(() => {
 const initialSeat = computed(() => route.value.name === 'shop-seat' ? route.value.params.id : '');
 
 const TITLES = {
-  home: '入席',
-  opening: '剧场开场动画',
   watch: '多人实时 AI 导赏',
   hall: '大剧场 · 选座',
   shop: '辛吉路的画材店 · 小剧场',
@@ -54,15 +49,17 @@ const TITLES = {
 watch(
   () => route.value,
   ({ name: n, params, path }) => {
-    if (path === '/shop/admission') { document.title = '小剧场 · 入席'; return; }
-    document.title = n === 'shop-seat' ? params.id + ' · ' + TITLES[n] : TITLES[n] || TITLES.home;
+    if (n === 'home') { document.title = '山河有声'; return; }
+    const title = path === '/shop/admission' ? '小剧场 · 入席'
+      : n === 'shop-seat' ? params.id + ' · ' + TITLES[n] : TITLES[n];
+    document.title = title + ' | 山河有声';
   },
   { immediate: true }
 );
 </script>
 
 <template>
-  <AppRail v-if="!['watch', 'home', 'opening'].includes(route.name)" />
+  <AppRail v-if="!['watch', 'home'].includes(route.name)" />
   <main>
     <component :is="page" :initial-seat="initialSeat" :animate-seat="route.animateSeat" v-bind="route.name === 'hall' ? { grandEntrance: route.grandEntrance } : {}" />
   </main>
