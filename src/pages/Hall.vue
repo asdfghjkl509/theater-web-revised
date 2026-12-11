@@ -2,7 +2,6 @@
 /* 大剧场 · 入席。沿用既有的 theater.js 三维流程（二维选座 → 确认 → 推镜入席），
  * 这里只负责新的外壳、选座图与落座后的面板。 */
 import { reactive, ref, computed, nextTick, onMounted, onBeforeUnmount, shallowRef, watch } from 'vue';
-import { createTheater } from '../theater';
 import { describeSeat } from '../seats';
 import { go, backTo, enterWatchRoom } from '../router';
 import SectionHead from '../components/SectionHead.vue';
@@ -40,7 +39,9 @@ const theater = shallowRef(null);
 const pickedId = ref('');
 const hovered = ref('');
 const panel = ref('');
-const initializing = ref(false);
+const lifetime = new AbortController();
+let manifest;
+let preparing;
 let active = true;
 let seatRequest = 0;
 
@@ -82,46 +83,65 @@ async function loadMap() {
   ui.error = '';
   ui.state = 'MAP_LOADING';
   try {
-    const r = await fetch('/assets/seat_manifest.json');
+    const r = await fetch('/assets/seat_manifest.json', { signal: lifetime.signal });
     if (!r.ok) throw new Error('manifest ' + r.status);
-    ui.seats = (await r.json()).seats.map(describeSeat);
+    manifest = await r.json();
+    if (!active) return;
+    ui.seats = manifest.seats.map(describeSeat);
     ui.state = 'MAP';
     requestAnimationFrame(() => {
       const el = plan.value;
       if (el) el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
     });
+    void prepareTheater().catch(() => {});
   } catch (e) {
+    if (!active) return;
     console.error(e);
     ui.error = '座位图加载失败，请重试。';
     ui.state = 'MAP';
   }
 }
 
-async function enter() {
-  if (!pickedId.value || initializing.value) return;
-  const request = ++seatRequest;
-  ui.error = '';
-  ui.state = 'LOADING';
-  try {
-    if (!theater.value) {
-      initializing.value = true;
-      const instance = await createTheater(host.value, ui);
-      if (!active || request !== seatRequest) {
+function prepareTheater() {
+  if (!preparing) {
+    ui.progress = 0;
+    preparing = import('../theater').then(async ({ createTheater }) => {
+      lifetime.signal.throwIfAborted();
+      const instance = await createTheater(host.value, ui, {
+        manifest,
+        signal: lifetime.signal,
+        preload: true,
+      });
+      if (!active) {
         instance.dispose();
-        if (active) ui.state = 'MAP';
         return;
       }
       theater.value = instance;
-    }
-    theater.value.reset();
-    theater.value.select(pickedId.value);
+      return instance;
+    }).catch(error => {
+      preparing = undefined;
+      throw error;
+    });
+  }
+  return preparing;
+}
+
+async function enter() {
+  if (!pickedId.value || ui.state !== 'MAP') return;
+  const request = ++seatRequest;
+  const seatId = pickedId.value;
+  ui.error = '';
+  ui.state = 'LOADING';
+  try {
+    const instance = await prepareTheater();
+    if (!active || request !== seatRequest) return;
+    instance.reset();
+    instance.select(seatId);
   } catch (e) {
     if (!active || request !== seatRequest) return;
     console.error(e);
     ui.error = '三维剧场加载失败，请重试或返回座位图。';
     ui.state = 'MAP';
-  } finally {
-    initializing.value = false;
   }
 }
 
@@ -137,6 +157,7 @@ function backToMap() {
 onMounted(loadMap);
 onBeforeUnmount(() => {
   active = false;
+  lifetime.abort();
   theater.value?.dispose();
   Object.values(audioTracks).forEach((track) => URL.revokeObjectURL(track.url));
 });
@@ -269,7 +290,7 @@ function toggleSettings() {
           <p role="status">{{ picked?.label || '请选择一个席位' }}</p>
           <div class="map-buttons">
             <LightButton variant="quiet" @click="backTo(backPath)">{{ backLabel }}</LightButton>
-            <LightButton variant="solid" :disabled="!pickedId || initializing" @click="enter">确认席位</LightButton>
+            <LightButton variant="solid" :disabled="!pickedId" @click="enter">确认席位</LightButton>
           </div>
         </div>
       </section>
@@ -279,10 +300,10 @@ function toggleSettings() {
     <!-- ── 载入 ───────────────────────────────── -->
     <div v-if="['LOADING', 'MAP_LOADING'].includes(ui.state)" class="overlay">
       <p class="t-d3 breathe">正在为您准备一席光影</p>
-      <div class="bar">
+      <div v-if="ui.state === 'LOADING'" class="bar">
         <i class="progress-line" :style="{ transform: `scaleX(${ui.progress / 100})` }"></i>
       </div>
-      <small class="t-sm">{{ ui.progress }}% · 加载剧场</small>
+      <small class="t-sm">{{ ui.state === 'MAP_LOADING' ? '加载座位图' : ui.progress + '% · 加载剧场' }}</small>
       <LightButton v-if="ui.state === 'LOADING'" @click="backToMap">返回选座</LightButton>
       <LightButton v-else @click="backTo(backPath)">{{ backLabel }}</LightButton>
     </div>

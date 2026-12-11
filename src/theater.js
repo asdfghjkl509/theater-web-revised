@@ -8,14 +8,15 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 
-export async function createTheater(host, ui, { watchRoom = false } = {}) {
+export async function createTheater(host, ui, { watchRoom = false, manifest, signal, preload = false } = {}) {
  const renderer=new T.WebGLRenderer({antialias:true});
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.toneMapping=T.ACESFilmicToneMapping;
  host.appendChild(renderer.domElement);
  const scene=new T.Scene();scene.background=new T.Color(0x050505);
  const camera=new T.PerspectiveCamera(55,1,.1,200), controls=new OrbitControls(camera,renderer.domElement);
  controls.enableDamping=true;controls.maxPolarAngle=Math.PI*.48;controls.minDistance=4;controls.maxDistance=38;
- const pmrem=new T.PMREMGenerator(renderer), env=pmrem.fromScene(new RoomEnvironment(),.04);
+ const pmrem=new T.PMREMGenerator(renderer), room=new RoomEnvironment(), env=pmrem.fromScene(room,.04);
+ room.dispose();
  scene.environment=env.texture;scene.environmentIntensity=0;
  const ambient=new T.AmbientLight(0xffdec0,0);scene.add(ambient);
  let houseLevel=1;
@@ -39,17 +40,45 @@ export async function createTheater(host, ui, { watchRoom = false } = {}) {
  resize();window.addEventListener('resize',resize);
  function dispose(){disposed=true;cancelAnimationFrame(frame);window.removeEventListener('resize',resize);controls.dispose();scene.traverse(o=>{o.geometry?.dispose();for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(m){for(const v of Object.values(m))if(v?.isTexture)v.dispose();m.dispose()}});env.dispose();pmrem.dispose();renderer.dispose();renderer.domElement.remove()}
  try {
- const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
- const [g,stageSet,manifest,mapping]=await Promise.all([
-  loader.loadAsync('/assets/Theater_Web.glb',e=>{if(e.total)ui.progress=Math.round(e.loaded/e.total*100)}),
-  loader.loadAsync('/assets/Dazhuangwang_Warm.glb'),
-  fetch('/assets/seat_manifest.json').then(r=>r.json()),
-  fetch('/assets/gpu_instance_map.json').then(r=>r.json()),
- ]);
- if(disposed)return;
- model=g.scene;closeStageTop(model);const entrances=buildAuditoriumEntrances(model);recessMainHall(model);scene.add(model);
+ const manager=new T.LoadingManager();
+ const abort=()=>manager.abort();
+ const loader=new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder);
+ const readJson=async url=>{
+  const response=await fetch(url,{signal});
+  if(!response.ok)throw new Error(url+' '+response.status);
+  return response.json();
+ };
+ const loadScene=(url,onProgress)=>loader.loadAsync(url,onProgress).then(gltf=>{
+  scene.add(gltf.scene);
+  return gltf.scene;
+ });
+ const progress=[0,0];
+ const track=(index,weight)=>event=>{
+  if(!event.total)return;
+  progress[index]=Math.round(event.loaded/event.total*weight);
+  ui.progress=progress[0]+progress[1];
+ };
+ const assets=await (async()=>{
+  signal?.throwIfAborted();
+  signal?.addEventListener('abort',abort,{once:true});
+  try {
+   return await Promise.allSettled([
+    loadScene('/assets/Theater_Web.glb',track(0,80)),
+    loadScene('/assets/Dazhuangwang_Warm.glb',track(1,15)),
+    manifest ?? readJson('/assets/seat_manifest.json'),
+    readJson('/assets/gpu_instance_map.json'),
+   ]);
+  } finally {
+   signal?.removeEventListener('abort',abort);
+  }
+ })();
+ signal?.throwIfAborted();
+ const [hall,set,seatManifest,mapping]=assets.map(result=>{
+  if(result.status==='rejected')throw result.reason;
+  return result.value;
+ });
+ model=hall;closeStageTop(model);const entrances=buildAuditoriumEntrances(model);recessMainHall(model);
  // Align the baked warm-white set to the existing stage deck and proscenium.
- const set=stageSet.scene;
  set.position.set(0,2.295-MAIN_HALL_DROP,-18.1);
  set.scale.setScalar(1.08);
  const setMaterials=new Set();
@@ -58,14 +87,18 @@ export async function createTheater(host, ui, { watchRoom = false } = {}) {
   object.material.toneMapped=false;
   setMaterials.add(object.material);
  });
- scene.add(set);
  const updateStageSnow=createStageSnow(set,scene);
  for(const n of ['01_EXTERIOR','02_ROOF','03_ENTRANCE','04_FOYER']){const o=model.getObjectByName(n);if(o)o.visible=false}
  model.traverse(o=>{if(o.isLight)o.visible=false});
- const map=new Map(mapping.seats.map(s=>[T.PropertyBinding.sanitizeNodeName(s.node)+':'+s.instance_id,s.seat_id]));
- seats=manifest.seats.map(s=>{const seat=describeSeat(s);return {...seat,position:seatPosition(s.blender_matrix,seat.level)}});
+ const nodes=new Set();
+ const map=new Map(mapping.seats.map(s=>{
+  const node=T.PropertyBinding.sanitizeNodeName(s.node);
+  nodes.add(node);
+  return [node+':'+s.instance_id,s.seat_id];
+ }));
+ seats=seatManifest.seats.map(s=>{const seat=describeSeat(s);return {...seat,position:seatPosition(s.blender_matrix,seat.level)}});
  const byId=new Map(seats.map(s=>[s.id,s]));
- model.traverse(o=>{if(o.isInstancedMesh){let parent=o;while(parent){if(mapping.seats.some(s=>T.PropertyBinding.sanitizeNodeName(s.node)===parent.name)){o.userData.mapNode=parent.name;pickables.push(o);break}parent=parent.parent}}});
+ model.traverse(o=>{if(o.isInstancedMesh){let parent=o;while(parent){if(nodes.has(parent.name)){o.userData.mapNode=parent.name;pickables.push(o);break}parent=parent.parent}}});
  
  function pick(e){const rect=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1);ray.setFromCamera(pointer,camera);const hit=ray.intersectObjects(pickables,false)[0];return hit?byId.get(map.get(hit.object.userData.mapNode+':'+hit.instanceId)):null}
  renderer.domElement.addEventListener('pointermove',e=>{if(ui.state!=='SEAT_SELECTION')return;hover=pick(e);ui.hover=hover?.label||'';renderer.domElement.style.cursor=hover?'pointer':'grab';ring.visible=!!hover;if(hover)ring.position.copy(hover.position).add(new T.Vector3(0,.7,0))});
@@ -116,7 +149,7 @@ export async function createTheater(host, ui, { watchRoom = false } = {}) {
   const start=end.clone().addScaledVector(forward,.65).add(new T.Vector3(0,.28,0));
   const middle=end.clone().addScaledVector(forward,.32).add(new T.Vector3(0,.18,0));
   camera.position.copy(start);camera.lookAt(stage);controls.target.copy(stage);
-  transition={curve:new T.CatmullRomCurve3([start,middle,end]),look:stage.clone(),seat:s,duration:ui.reduced?.15:2.6};
+  transition={curve:new T.CatmullRomCurve3([start,middle,end]),look:stage.clone(),seat:s,duration:ui.reduced?.15:.9};
   setState('CAMERA_TRANSITION');
  } function skip(){if(['LOADING','CAMERA_TRANSITION'].includes(ui.state))return;overviewNow();setState('SEAT_SELECTION')}
  function reset(){ui.context.viewMode='selection';ui.selected='';overviewNow();setState('SEAT_SELECTION')}
@@ -134,7 +167,8 @@ export async function createTheater(host, ui, { watchRoom = false } = {}) {
   camera.position.set(0, 3.4, 4);
   camera.lookAt(stage);
   setState('MODULE_READY');
- } else setState('SEAT_SELECTION');
+ } else if (!preload) setState('SEAT_SELECTION');
+ ui.progress=100;
  let last=performance.now()/1000; // THREE.Clock 自 0.186 起弃用，自己算 delta
  function animate(){if(disposed)return;frame=requestAnimationFrame(animate);const now=performance.now()/1000;const dt=now-last;last=now;elapsed+=dt;
  if(ui.state==='BLACK_SCREEN'&&elapsed>(ui.reduced?.05:.8))setState('LIGHT_REVEAL');
@@ -149,7 +183,7 @@ export async function createTheater(host, ui, { watchRoom = false } = {}) {
  if(ui.state==='CAMERA_TRANSITION'){const t=Math.min(1,elapsed/transition.duration),ease=t*t*(3-2*t);entrances.setSeatDoor(transition.seat.level,transition.seat.position.x,ease);camera.position.copy(transition.curve.getPoint(ease));controls.target.copy(transition.look).lerp(stage,ease);camera.lookAt(controls.target);if(t===1)setState('STAGE_VIEW')}
  if(ui.state==='STAGE_VIEW'&&elapsed>.5)setState('MODULE_READY');
  updateStageSnow?.(dt,canLook(),ui.reduced);
- if(!['MAP','MAP_LOADING','SEAT_SELECTION'].includes(ui.state))renderer.render(scene,camera);
+ if(!['MAP','MAP_LOADING','LOADING','SEAT_SELECTION'].includes(ui.state))renderer.render(scene,camera);
  }animate();
  return {select,chooseWatchSeat,seats,skip,reset,replay,lookAtStage,dispose,quality:()=>renderer.setPixelRatio(ui.lowQuality?1:Math.min(devicePixelRatio,1.5))};
  }catch(error){dispose();throw error}
