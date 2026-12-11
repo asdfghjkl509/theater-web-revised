@@ -15,6 +15,7 @@ const shows = [
   },
   {
     id: 'finding-li-ergou', title: '寻找李二狗', genre: '音乐剧',
+    destination: '/finding-li-ergou',
     subtitle: '从一次寻找走进战火中的岁月',
     introduction: '跟随寻找李二狗的线索，走近战火中的普通人，体会个体选择与时代命运的交织。',
   },
@@ -171,7 +172,7 @@ watch(selected, revealSelected, { flush: 'post' });
         </Transition>
       </div>
       <button class="experience" type="button" @click="startShow(show)">
-        {{ show.destination ? '开始体验' : '开启导赏' }} <span aria-hidden="true">→</span>
+        {{ show.destination && show.id !== 'finding-li-ergou' ? '开始体验' : '开启导赏' }} <span aria-hidden="true">→</span>
       </button>
       <div class="pagination" role="group" aria-label="剧目页码">
         <button

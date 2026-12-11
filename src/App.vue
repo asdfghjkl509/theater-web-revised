@@ -17,11 +17,14 @@ const Hall = defineAsyncComponent({ loader: () => import('./pages/Hall.vue'), er
 const ShopHall = defineAsyncComponent({ loader: () => import('./pages/ShopHall.vue'), errorComponent: RenderError });
 
 const CoWatch = defineAsyncComponent(() => import('./pages/CoWatch.vue'));
+const FindingLiErgou = defineAsyncComponent({ loader: () => import('./pages/FindingLiErgou.vue'), errorComponent: RenderError });
 
 const page = computed(() => {
   switch (route.value.name) {
     case 'watch':
       return CoWatch;
+    case 'ergou':
+      return FindingLiErgou;
     case 'hall':
       return Hall;
     case 'shop':
@@ -40,6 +43,7 @@ const initialSeat = computed(() => route.value.name === 'shop-seat' ? route.valu
 
 const TITLES = {
   watch: '多人实时 AI 导赏',
+  ergou: '寻找李二狗 · 互动导赏',
   hall: '大剧场 · 选座',
   shop: '辛吉路的画材店 · 小剧场',
   'shop-hall': '厅内选座 · 小剧场',
@@ -59,7 +63,7 @@ watch(
 </script>
 
 <template>
-  <AppRail v-if="!['watch', 'home'].includes(route.name)" />
+  <AppRail v-if="!['watch', 'home', 'ergou'].includes(route.name)" />
   <main>
     <component :is="page" :initial-seat="initialSeat" :animate-seat="route.animateSeat" v-bind="route.name === 'hall' ? { grandEntrance: route.grandEntrance } : {}" />
   </main>

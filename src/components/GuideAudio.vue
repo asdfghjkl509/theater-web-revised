@@ -1,7 +1,12 @@
 <script setup>
 import { computed, onBeforeUnmount, ref } from 'vue';
 
-const props = defineProps({ chapter: { type: String, required: true }, tracks: { type: Object, required: true }, title: String });
+const props = defineProps({
+  chapter: { type: String, required: true },
+  tracks: { type: Object, required: true },
+  title: String,
+  allowLocalFile: { type: Boolean, default: true },
+});
 const emit = defineEmits(['choose']);
 const audio = ref();
 const playing = ref(false);
@@ -12,6 +17,7 @@ const track = computed(() => props.tracks[props.chapter]);
 const trackLabel = computed(() => props.title
   ? props.title + (track.value ? '' : ' · 待导入')
   : track.value?.name || '请选择本地音频');
+const loadError = computed(() => props.allowLocalFile ? '音频无法读取，请选择其他文件。' : '暂时无法读取这首歌。');
 
 function choose(event) {
   const file = event.target.files[0];
@@ -34,7 +40,9 @@ async function toggle() {
   try {
     await player.play();
   } catch (failure) {
-    if (failure.name !== 'AbortError') error.value = '音频无法播放，请选择其他文件。';
+    if (failure.name !== 'AbortError') {
+      error.value = props.allowLocalFile ? '音频无法播放，请选择其他文件。' : '这首歌暂时无法播放。';
+    }
   }
 }
 
@@ -57,7 +65,7 @@ onBeforeUnmount(() => audio.value?.pause());
     <audio v-if="track" :key="track.url" ref="audio" :src="track.url" preload="metadata"
       @loadedmetadata="updateTime" @durationchange="updateTime" @timeupdate="updateTime"
       @play="playing = true" @pause="playing = false" @ended="playing = false"
-      @error="error = '音频无法读取，请选择其他文件。'"></audio>
+      @error="error = loadError"></audio>
     <button class="stage-button play" data-variant="solid" type="button" :disabled="!track || !!error" :aria-label="playing ? '暂停音乐' : '播放音乐'" @click="toggle">
       <span aria-hidden="true">{{ playing ? 'Ⅱ' : '▶' }}</span>
     </button>
@@ -70,7 +78,7 @@ onBeforeUnmount(() => audio.value?.pause());
         <span>{{ formatTime(duration) }}</span>
       </div>
     </div>
-    <label class="stage-button file-button">
+    <label v-if="allowLocalFile" class="stage-button file-button">
       {{ track ? '更换音频' : '选择音频' }}
       <input type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac" aria-label="选择本地音频" @change="choose">
     </label>

@@ -2,6 +2,7 @@
  *
  *   #/                  首页
  *   #/hall              大剧场 · 入席
+ *   #/finding-li-ergou  寻找李二狗 · 互动导赏
  *   #/shop              小剧场 · 辛吉路的画材店
  *   #/shop/hall         小剧场 · 厅内选座（三维）
  *   #/shop/seat/:id     小剧场 · 落座视角（可分享）
@@ -16,6 +17,7 @@ function parse(hash) {
 
   if (seg.length === 0) return { name: 'home', path, params: {} };
   if (['/experiences', '/venues', '/music', '/about'].includes(path)) return { name: 'home', path, params: {} };
+  if (path === '/finding-li-ergou') return { name: 'ergou', path, params: {} };
   if (seg[0] === 'watch') return { name: 'watch', path, params: {} };
   if (seg[0] === 'hall') return { name: 'hall', path, params: {} };
   if (seg[0] === 'shop') {
