@@ -1,9 +1,5 @@
 .ergou-stage-frame { position: relative; isolation: isolate; min-width: 0; overflow: clip; }
 .ergou-stage-frame > .ergou-stage { position: absolute; inset: 0; }
-.ergou-stage-frame > [data-outgoing="true"] {
-  z-index: 2;
-  clip-path: polygon(0 0, var(--paper-top, 101%) 0, var(--paper-bottom, 101%) 100%, 0 100%);
-}
 .ergou-stage {
   position: relative;
   isolation: isolate;
@@ -13,7 +9,7 @@
   background: #281811;
   perspective: 1200px;
 }
-.ergou-camera, .ergou-scene, .ergou-stage-light, .ergou-desk, .ergou-turn,
+.ergou-camera, .ergou-scene, .ergou-stage-light, .ergou-desk,
 .ergou-split, .ergou-camp, .ergou-mail-stage, .ergou-photo-work, .ergou-archive, .ergou-report {
   position: absolute;
   inset: 0;
@@ -110,17 +106,8 @@
   bottom: 1%;
   transform: translateX(-50%);
 }
-.ergou-diary[data-opening="true"] { pointer-events: none; }
-.ergou-book-prop, .ergou-book-opening, .ergou-book-spread { width: 100%; }
-.ergou-book-opening {
-  aspect-ratio: 366 / 362;
-  background: url('/assets/ergou/opening-book.webp') 0 center / 1200% 100% no-repeat;
-  animation: ergou-book-frames .88s steps(11, end) forwards;
-}
+.ergou-book-prop { width:100%; }
 .ergou-book-prop:focus-visible { outline-offset: -14px; }
-.ergou-book-opening, .ergou-book-spread { filter: drop-shadow(5px 17px 15px #160b07ba); }
-.ergou-diary .ergou-book-clues { position: absolute; top: 44%; left: 51%; width: 42%; rotate: 3deg; }
-
 .ergou-inspect { position: absolute; inset: 0; z-index: 8; display: grid; place-items: center; background: #100908ab; backdrop-filter: blur(4px); }
 .ergou-inspect button { display: grid; justify-items: center; gap: 12px; padding: 15px; width: min(54%, 390px); color: #ffe2b8; }
 .ergou-inspect img { width: 100%; rotate: -4deg; }
@@ -238,14 +225,10 @@
 .ergou-report { z-index: 4; background: linear-gradient(90deg, transparent, #100908b0); animation: ergou-insight .6s both; }
 .ergou-report img { position: absolute; height: 67%; max-width: 65%; right: 16%; bottom: 5%; object-fit: contain; filter: brightness(.58) drop-shadow(0 0 24px #f09639ad); animation: ergou-reveal .72s both; }
 
-.ergou-turn { z-index: 3; pointer-events: none; overflow: clip; }
-.ergou-turn-sheet { position: absolute; inset: 0; width: 100%; height: 100%; }
-.ergou-turn-letter { position: absolute; z-index: 2; width: 23%; animation: ergou-turn-letter .82s both; }
 .ergou-dissolve-enter-active, .ergou-dissolve-leave-active { transition: opacity .78s ease, filter .78s ease; }
 .ergou-dissolve-enter-from { opacity: 0; filter: blur(9px) brightness(1.15); }
 .ergou-dissolve-leave-to { opacity: 0; }
 @keyframes ergou-drift { from { transform: scale(1); } to { transform: translate(-1.2%, .4%) scale(1.065); } }
-@keyframes ergou-book-frames { to { background-position: 100% center; } }
 @keyframes ergou-lamp { from { scale: .93; } to { scale: 1.1; } }
 @keyframes ergou-fire { from { scale: 1 .97; opacity: .83; } to { scale: .99 1.03; opacity: 1; } }
 @keyframes ergou-breathe { from { scale: 1 .98; } to { scale: 1.01 1.018; } }
@@ -258,12 +241,6 @@
 @keyframes ergou-deliver { from { left: var(--from-x); top: var(--from-y); } 80%, to { left: var(--to-x); top: var(--to-y); transform: translate(-50%,-50%) scale(.55) rotate(-10deg); opacity: 1; } to { opacity: 0; } }
 @keyframes ergou-insight { from { opacity: 0; } }
 @keyframes ergou-reveal { from { transform: translateX(36%) scale(.93); opacity: 0; } }
-@keyframes ergou-turn-letter {
-  0% { left: 39%; top: 74%; transform: scale(.42) rotate(-18deg); opacity: 0; }
-  48% { left: 42%; top: 35%; transform: scale(1) rotate(8deg); opacity: 1; }
-  100% { left: 45%; top: 76%; transform: scale(.57) rotate(-4deg); opacity: 0; }
-}
-
 @media (max-width: 660px) {
   .ergou-stage-frame { aspect-ratio: 1.32; }
   .ergou-diary { width: 62%; bottom: 0; }

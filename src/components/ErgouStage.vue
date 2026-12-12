@@ -1,14 +1,13 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
-import ErgouClues from './ErgouClues.vue';
 import { letters, people, sceneUrl } from '../ergouGuide';
 import './ergou-stage.css';
 
 const props = defineProps({
   beat: { type: Object, required: true }, state: { type: Object, required: true },
-  motion: Boolean, turning: Boolean,
+  motion: Boolean,
 });
-const emit = defineEmits(['open', 'inspect', 'lamp', 'reveal', 'person', 'split', 'echo', 'letter', 'deliver']);
+const emit = defineEmits(['open', 'inspect', 'lamp', 'person', 'split', 'echo', 'letter', 'deliver']);
 const stage = ref();
 const drag = ref(null);
 const landing = ref(null);
@@ -23,7 +22,7 @@ const inspectedPerson = computed(() => people.find(person => person.name === pro
 const photoTarget = computed(() => props.state.person === '常志胜');
 
 function aim(event) {
-  if (!props.motion || props.turning || event.pointerType !== 'mouse') return;
+  if (!props.motion || event.pointerType !== 'mouse') return;
   const bounds = stage.value.getBoundingClientRect();
   const x = (event.clientX - bounds.left) / bounds.width - .5;
   const y = (event.clientY - bounds.top) / bounds.height - .5;
@@ -39,7 +38,7 @@ function centerStage() {
 watch(() => props.state.inspect, (open, _, onCleanup) => {
   const frame = requestAnimationFrame(() => {
     const button = open ? photoClose.value : photoProp.value;
-    if (!props.state.opening) button?.focus({ preventScroll: true });
+    button?.focus({ preventScroll: true });
   });
   onCleanup(() => cancelAnimationFrame(frame));
 });
@@ -105,7 +104,7 @@ function endLetter(event) {
     </div>
     <div class="ergou-stage-light" aria-hidden="true"></div>
 
-    <template v-if="['cover', 'dust'].includes(beat.kind)">
+    <template v-if="beat.kind === 'cover'">
       <div class="ergou-desk" aria-hidden="true"></div>
       <button class="ergou-prop ergou-lamp" type="button" :aria-pressed="state.lit"
         :aria-label="state.lit ? '调暗台灯' : '点亮台灯'" @click="emit('lamp')">
@@ -114,14 +113,9 @@ function endLetter(event) {
       <button v-if="beat.kind === 'cover'" ref="photoProp" class="ergou-prop ergou-photo-prop" type="button" aria-label="查看桌上的旧照片"
         @click="emit('inspect', true)"><img :src="sceneUrl('old-photo')" alt=""></button>
       <img class="ergou-glasses" :src="sceneUrl('glasses')" alt="">
-      <div class="ergou-diary" :data-opening="state.opening">
-        <button v-if="beat.kind === 'cover' && !state.opening" class="ergou-prop ergou-book-prop" type="button"
+      <div class="ergou-diary">
+        <button class="ergou-prop ergou-book-prop" type="button"
           aria-label="翻开桌上的回忆录" @click="emit('open')"><img :src="sceneUrl('closed-book')" alt=""></button>
-        <div v-else-if="beat.kind === 'cover'" class="ergou-book-opening" aria-hidden="true"></div>
-        <template v-else>
-          <img class="ergou-book-spread" :src="sceneUrl('open-book')" alt="">
-          <ErgouClues class="ergou-book-clues" :revealed="state.clues" @reveal="emit('reveal', $event)" />
-        </template>
       </div>
       <Transition name="ergou-inspect">
         <div v-if="state.inspect" class="ergou-inspect">

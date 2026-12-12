@@ -1,19 +1,24 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue';
-import { go } from '../router';
+import { go, route, backTo } from '../router';
+import ErgouClues from '../components/ErgouClues.vue';
 import ErgouStage from '../components/ErgouStage.vue';
-import ErgouPageTurn from '../components/ErgouPageTurn.vue';
+import ErgouLate from '../components/ErgouLate.vue';
 import GuideAudio from '../components/GuideAudio.vue';
 import { beats, chapters, clues, letters, people, sceneUrl, soundtrack } from '../ergouGuide';
 import './finding-li-ergou.css';
+import './ergou-book.css';
 
 const mediaMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const motion = ref(!mediaMotion.matches);
-const beatIndex = ref(0);
-const chapterIndex = ref(0);
+const chapterIndex = ref(route.value.params.chapter ?? 0);
+const beatIndex = ref(chapters[chapterIndex.value].first);
 const completed = ref([]);
 const finished = ref(false);
-const outgoing = ref(null);
+const lateReady = ref(false);
+const letter = ref('');
+const locked = ref(false);
+let dissolve;
 const stageKey = ref(0);
 const feedback = ref('');
 const heading = ref();
@@ -26,18 +31,13 @@ const rhythmPosition = ref(0);
 const patterns = [[0], [1, 0], [2, 0, 1]];
 const roundNames = ['模仿', '回应', '合唱'];
 const state = reactive({
-  lit: true, inspect: false, opening: false, clues: [], person: '', foundGrandpa: false,
+  lit: true, inspect: false, clues: [], person: '', foundGrandpa: false,
   split: 0, active: null, tried: [], breath: 0, wrong: null, rhythmMode: 'ready', selected: null, matched: [],
 });
 const chapter = computed(() => chapters[chapterIndex.value]);
 const trackId = computed(() => chapter.value.tracks.includes(selectedTrack.value) ? selectedTrack.value : chapter.value.tracks[0]);
 const beat = computed(() => beats[beatIndex.value]);
-const turning = computed(() => outgoing.value !== null);
-const stages = computed(() => {
-  const current = { key: stageKey.value, beat: beat.value, state, outgoing: false };
-  return outgoing.value ? [current, outgoing.value] : [current];
-});
-const locked = computed(() => turning.value || state.opening);
+const lateChapter = computed(() => chapterIndex.value >= 4);
 const count = computed(() => chapter.value.last - chapter.value.first + 1);
 const nextEnabled = computed(() => {
   switch (beat.value.kind) {
@@ -48,11 +48,13 @@ const nextEnabled = computed(() => {
     case 'rhythm': return state.rhythmMode === 'done';
     case 'letters': return state.matched.length === letters.length;
     case 'suspect': return !!state.person;
+    case 'pieces': case 'merge': case 'farewell': case 'viewpoints': case 'answer': case 'roll': case 'reply': return lateReady.value;
+    case 'last-page': return lateReady.value;
     default: return true;
   }
 });
 
-const effects = new Set();
+
 const rhythmTimers = new Set();
 let audio;
 let wrongTimer;
@@ -76,8 +78,9 @@ function resetBeat() {
   cancel(rhythmTimers);
   clearTimeout(wrongTimer);
   feedback.value = '';
+  lateReady.value = beat.value.kind === 'last-page';
   Object.assign(state, {
-    inspect: false, opening: false, person: '', split: 0, active: null, tried: [],
+    inspect: false, person: '', split: 0, active: null, tried: [],
     wrong: null, rhythmMode: 'ready', selected: null,
   });
   rhythmRound.value = 0;
@@ -93,58 +96,56 @@ function resetBeat() {
   }
 }
 
-function transition(change, fold = false) {
+// Capture both complete compositions, including subtitles and touch controls.
+// Keeping one live stage also preserves the portrait layout throughout the dissolve.
+async function transition(change) {
   if (locked.value) return;
   showStage();
-  if (!motion.value || !fold) {
+  locked.value = true;
+  const update = async () => {
+    stageKey.value++;
     change();
+    await nextTick();
+  };
+  try {
+    if (motion.value && document.startViewTransition) {
+      dissolve = document.startViewTransition(update);
+      await dissolve.finished;
+    } else {
+      await update();
+      if (motion.value && book.value?.animate) {
+        const fade = book.value.animate([{ opacity: .55 }, { opacity: 1 }],
+          { duration: 420, easing: 'ease-out' });
+        dissolve = { skipTransition: () => fade.finish() };
+        await fade.finished;
+      }
+    }
+  } finally {
+    dissolve = null;
+    locked.value = false;
     focusHeading();
-    return;
   }
-  outgoing.value = { key: stageKey.value, beat: beat.value, state: { ...state, inspect: false }, outgoing: true };
-  stageKey.value++;
-  change();
-}
-
-function settlePage() {
-  outgoing.value = null;
-  focusHeading();
 }
 
 function toggleMotion() {
   motion.value = !motion.value;
-  if (!motion.value && turning.value) settlePage();
-}
-
-function openBook() {
-  if (locked.value) return;
-  state.inspect = false;
-  showStage();
-  if (!motion.value) {
-    next();
-    return;
-  }
-  state.opening = true;
-  delay(effects, () => {
-    state.opening = false;
-    next();
-  }, 880);
+  if (!motion.value) dissolve?.skipTransition();
 }
 
 function next() {
   if (locked.value || finished.value) return;
   const pageEnd = beatIndex.value === chapter.value.last;
-  const fold = pageEnd || ['arrival', 'portraits', 'suspect'].includes(beat.value.kind);
   transition(() => {
     if (pageEnd && !completed.value.includes(chapterIndex.value)) completed.value.push(chapterIndex.value);
-    if (beatIndex.value === beats.length - 1) {
+    if (beat.value.kind === 'reply') {
       finished.value = true;
+      beatIndex.value++;
       return;
     }
     beatIndex.value++;
     if (pageEnd) chapterIndex.value++;
     resetBeat();
-  }, fold && beatIndex.value < beats.length - 1);
+  });
 }
 
 function openChapter(index) {
@@ -154,12 +155,37 @@ function openChapter(index) {
     chapterIndex.value = index;
     beatIndex.value = chapters[index].first;
     resetBeat();
-  }, index !== chapterIndex.value);
+  });
+}
+
+function revisit(previous) {
+  if (locked.value) return;
+  const target = finished.value ? chapter.value.last : Math.max(0, beatIndex.value - Number(previous));
+  const section = chapters.findIndex(item => target >= item.first && target <= item.last);
+  transition(() => {
+    finished.value = false;
+    chapterIndex.value = section;
+    beatIndex.value = target;
+    if (beat.value.kind === 'dust') state.clues = [];
+    if (beat.value.kind === 'reply') letter.value = '';
+    resetBeat();
+  });
 }
 
 function restart() {
   completed.value = [];
+  letter.value = '';
   openChapter(0);
+}
+
+function saveLetter() {
+  const file = new Blob([letter.value], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(file);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = '来自未来的回信.txt';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function reveal(index) {
@@ -285,17 +311,19 @@ function deliver(name, index) {
 }
 
 const images = new Map();
-function preload(name) {
-  if (images.has(name)) return;
+function preload(url) {
+  if (images.has(url)) return;
   const image = new Image();
-  image.src = sceneUrl(name);
-  images.set(name, image);
+  image.src = url;
+  images.set(url, image);
 }
 onMounted(() => {
-  ['open-book', 'opening-book', 'page-leaf', ...beats.map(item => item.scene), 'group-photo', 'village', 'runner'].forEach(preload);
+  [...beats.map(item => item.scene), 'group-photo', 'village', 'runner'].map(sceneUrl).forEach(preload);
+
+
 });
 onUnmounted(() => {
-  cancel(effects);
+  dissolve?.skipTransition();
   cancel(rhythmTimers);
   clearTimeout(wrongTimer);
   audio?.close().catch(() => {});
@@ -304,56 +332,61 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <section class="ergou" :data-motion="motion" :data-beat="beat.kind" :style="{ '--chapter-light': chapter.color }">
+  <section class="ergou theater" :data-motion="motion" :data-beat="beat.kind" :style="{ '--chapter-light': chapter.color, '--stage-art': 'url(' + sceneUrl(beat.scene) + ')' }">
     <header class="ergou-header">
-      <a class="ergou-brand" href="#/" @click.prevent="go('/')">山河有声</a>
+      <a class="ergou-brand" href="#/finding-li-ergou" @click.prevent="backTo('/finding-li-ergou')">← 导赏首页</a>
+      <h1 class="ergou-work-title">寻找李二狗</h1>
       <div class="ergou-top-actions">
         <button type="button" :aria-pressed="motion" @click="toggleMotion">动效<span>{{ motion ? '开' : '关' }}</span></button>
         <button type="button" :aria-label="'打开回忆录，已收录 ' + completed.length + ' 份记忆'"
           @click="memoir.showModal()">回忆录<span>{{ completed.length }} / {{ chapters.length }}</span></button>
       </div>
     </header>
+    <nav class="ergou-chapters" aria-label="回忆录章节">
+      <button v-for="(item, index) in chapters" :key="item.title" type="button"
+        :aria-current="!finished && index === chapterIndex ? 'step' : undefined" :aria-label="item.title"
+        :disabled="locked" :data-seen="completed.includes(index)" @click="openChapter(index)">
+        <span>第{{ item.numeral }}章</span>{{ item.title }}
+      </button>
+    </nav>
 
     <div class="ergou-feature">
-      <div class="ergou-heading">
-        <h1>寻找李二狗</h1>
-        <p>跨越七十年的回忆录<span>开篇四章</span></p>
-      </div>
-
-      <div ref="book" class="ergou-book" :data-turning="turning">
-        <div class="ergou-stage-frame">
-          <ErgouStage v-for="view in stages" :key="view.key" :beat="view.beat" :state="view.state"
-            :motion="motion" :turning="turning" :data-outgoing="view.outgoing"
-            :inert="view.outgoing || (locked && !state.opening)" :aria-hidden="view.outgoing || undefined"
-            @open="openBook" @inspect="state.inspect = $event" @lamp="state.lit = !state.lit"
-            @reveal="reveal" @person="choosePerson" @split="rememberSplit" @echo="echo"
-            @letter="readLetter" @deliver="deliver" />
-          <ErgouPageTurn v-if="outgoing" :from="outgoing.beat.kind" @settled="settlePage" />
+      <div ref="book" class="ergou-book" :data-busy="locked" :data-focus="!nextEnabled" :data-journal="lateChapter && !finished">
+        <div :key="stageKey" class="ergou-stage-frame" :inert="locked">
+          <ErgouLate v-if="beat.journal" :kind="beat.kind"
+            @response="feedback = $event" @ready="lateReady = $event" @letter="letter = $event" />
+          <div v-else class="memoir-leaf" :data-scene="beat.kind">
+            <ErgouClues v-if="beat.kind === 'dust'" class="dust-strips" :revealed="state.clues" @reveal="reveal" />
+            <ErgouStage v-else :beat="beat" :state="state" :motion="motion"
+              @open="next" @inspect="state.inspect = $event" @lamp="state.lit = !state.lit"
+              @person="choosePerson" @split="rememberSplit" @echo="echo"
+              @letter="readLetter" @deliver="deliver" />
+          </div>
         </div>
 
-        <div class="ergou-page" :inert="locked">
+        <div class="ergou-page" :data-feedback="!!feedback" :inert="locked">
           <div class="ergou-page-heading">
-            <p class="ergou-kicker">{{ finished ? '第一辑 · 幕间' : '第' + chapter.numeral + '章 · ' + (beatIndex - chapter.first + 1) + ' / ' + count }}</p>
-            <h2 ref="heading" tabindex="-1">{{ finished ? '一个新的名字' : chapter.title }}</h2>
+            <p class="ergou-kicker">{{ finished ? '尾声 · 回到今天' : '第' + chapter.numeral + '章 · ' + (beatIndex - chapter.first + 1) + ' / ' + count }}</p>
+            <h2 ref="heading" tabindex="-1">{{ finished ? '合上回忆录' : chapter.title }}</h2>
           </div>
-          <Transition name="ergou-ink" mode="out-in">
             <section :key="finished ? 'finished' : beat.kind" class="ergou-beat">
               <template v-if="finished">
-                <p class="ergou-dialogue"><span>帐外的声音</span>新兵李二狗，前来报到！</p>
-                <p class="ergou-instruction">四份记忆已经收进书里。下一页，他终于要走进这张合照。</p>
+                <p class="ergou-dialogue closing-lines"><strong>七十多年过去了。<br>我们终于找到了李二狗。<br>也记住了那些没能回家的人。</strong></p>
                 <div class="ergou-actions">
                   <button type="button" class="ergou-primary" @click="memoir.showModal()"><span>翻看回忆录</span><i aria-hidden="true">→</i></button>
+                  <button v-if="letter" type="button" @click="saveLetter">保存回信</button>
+                  <button type="button" @click="go('/watch')">多人实时音乐共赏</button>
                   <button type="button" @click="restart">从头翻阅</button>
                   <a href="#/" @click.prevent="go('/')">返回剧场</a>
                 </div>
               </template>
               <template v-else>
-                <p class="ergou-dialogue">
-                  <span>{{ beat.speaker }}</span>{{ beat.line }}<template v-if="beat.kind === 'village' && nextEnabled">村庄的屋檐塌了，雪落进了没有窗的屋子。</template>
+                <p class="ergou-dialogue" aria-live="polite">
+                  <span v-if="!feedback || beat.kind === 'answer'">{{ beat.speaker }}</span>{{ feedback || beat.line }}<template v-if="beat.kind === 'village' && nextEnabled">村庄的屋檐塌了，雪落进了没有窗的屋子。</template>
                 </p>
 
                 <div v-if="beat.kind === 'cover'" class="ergou-activity">
-                  <button type="button" class="ergou-primary" @click="openBook"><span>翻开回忆录</span><i aria-hidden="true">→</i></button>
+                  <button type="button" class="ergou-primary" @click="next"><span>翻开回忆录</span><i aria-hidden="true">→</i></button>
                 </div>
                 <div v-else-if="beat.kind === 'dust'" class="ergou-activity">
                   <p class="ergou-instruction">沿书页上的纸条擦拭，找回名字、部队和年份。</p>
@@ -400,36 +433,31 @@ onUnmounted(() => {
                 </div>
                 <p v-else-if="beat.kind === 'report'" class="ergou-instruction">帐篷里的说话声忽然停了。一个此前从未见过的身影站在门口。</p>
 
-                <p v-if="['portraits', 'language', 'rhythm', 'letters'].includes(beat.kind)" class="ergou-feedback" aria-live="polite">{{ feedback }}</p>
                 <button v-if="beat.kind !== 'cover' && nextEnabled" type="button" class="ergou-primary" @click="next">
-                  <span>{{ { dust: '进入1950年', arrival: '走近合照', portraits: '翻看书页背面', village: '走向营地', language: '跟他们接话', rhythm: '把欢笑夹进书页', letters: '摊开寻人档案', suspect: '听，帐外有人', report: '收起这四份记忆' }[beat.kind] }}</span><i aria-hidden="true">→</i>
+                  <span>{{ { dust: '进入1950年', arrival: '走近合照', portraits: '翻看书页背面', village: '走向营地', language: '跟他们接话', rhythm: '把欢笑夹进书页', letters: '摊开寻人档案', suspect: '听，帐外有人', report: '走近李二狗', pieces: '去看看故乡的江', merge: '翻到那个雪夜', farewell: '把信放进回忆录', viewpoints: '说出你的回答', answer: '回到爷爷身边', 'last-page': '翻开最后一页', roll: '给他们写一封信', reply: '把回信放入书中' }[beat.kind] }}</span><i aria-hidden="true">→</i>
                 </button>
               </template>
             </section>
-          </Transition>
 
           <footer v-if="!finished" class="ergou-page-foot">
-            <div v-if="trackId" class="ergou-chapter-audio">
-              <div v-if="chapter.tracks.length > 1" class="ergou-actions ergou-track-list" role="group" aria-label="本章歌曲">
-                <button v-for="id in chapter.tracks" :key="id" type="button" :aria-pressed="trackId === id"
-                  @click="selectedTrack = id">{{ soundtrack[id].name }}</button>
-              </div>
-              <GuideAudio :key="trackId" :chapter="trackId" :tracks="soundtrack" :allow-local-file="false" />
-            </div>
-            <button v-if="!nextEnabled" type="button" class="ergou-quiet" @click="next">略过这段互动 →</button>
+            <button v-if="!nextEnabled && beat.kind !== 'last-page'" type="button" class="ergou-quiet" @click="next">略过这段互动 →</button>
           </footer>
         </div>
       </div>
 
-      <nav class="ergou-chapters" aria-label="回忆录章节">
-        <button v-for="(item, index) in chapters" :key="item.title" type="button"
-          :aria-current="!finished && index === chapterIndex ? 'step' : undefined"
-          :disabled="locked || (index !== chapterIndex && !completed.includes(index) && !completed.includes(index - 1))"
-          :data-seen="completed.includes(index)" @click="openChapter(index)">
-          <span>{{ String(index + 1).padStart(2, '0') }}</span>{{ item.title }}
-        </button>
-      </nav>
     </div>
+
+    <footer class="memoir-controls">
+      <button type="button" :disabled="locked || beatIndex === 0" @click="revisit(true)"><i aria-hidden="true">←</i> 上一节</button>
+            <div v-if="trackId && !finished" class="ergou-chapter-audio">
+              <div v-if="chapter.tracks.length > 1" class="ergou-actions ergou-track-list" role="group" aria-label="本章歌曲">
+                <button v-for="id in chapter.tracks" :key="id" type="button" :aria-pressed="trackId === id"
+                   :aria-label="soundtrack[id].name" @click="selectedTrack = id">{{ id === 'reprise' ? '《那首诗》再现' : soundtrack[id].name }}</button>
+              </div>
+              <GuideAudio :key="trackId" :chapter="trackId" :tracks="soundtrack" :allow-local-file="false" />
+            </div>
+      <button type="button" :disabled="locked" @click="revisit(false)"><i aria-hidden="true">↻</i> 重新互动</button>
+    </footer>
 
     <dialog ref="memoir" class="ergou-memoir" aria-labelledby="ergou-memoir-title" @click.self="memoir.close()">
       <div>
@@ -438,7 +466,7 @@ onUnmounted(() => {
         <ol>
           <li v-for="(item, index) in chapters" :key="item.title">
             <strong>{{ item.title }}</strong>
-            <template v-if="completed.includes(index)"><span>{{ item.memory }}</span><p>{{ item.note }}</p></template>
+            <template v-if="completed.includes(index)"><p>{{ item.note }}</p></template>
             <span v-else>等候翻开</span>
           </li>
         </ol>

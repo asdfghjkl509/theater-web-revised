@@ -17,6 +17,7 @@ const Hall = defineAsyncComponent({ loader: () => import('./pages/Hall.vue'), er
 const ShopHall = defineAsyncComponent({ loader: () => import('./pages/ShopHall.vue'), errorComponent: RenderError });
 
 const CoWatch = defineAsyncComponent(() => import('./pages/CoWatch.vue'));
+const ErgouIntro = defineAsyncComponent({ loader: () => import('./pages/ErgouIntro.vue'), errorComponent: RenderError });
 const FindingLiErgou = defineAsyncComponent({ loader: () => import('./pages/FindingLiErgou.vue'), errorComponent: RenderError });
 
 const page = computed(() => {
@@ -24,7 +25,7 @@ const page = computed(() => {
     case 'watch':
       return CoWatch;
     case 'ergou':
-      return FindingLiErgou;
+      return route.value.params.chapter == null ? ErgouIntro : FindingLiErgou;
     case 'hall':
       return Hall;
     case 'shop':
@@ -65,7 +66,7 @@ watch(
 <template>
   <AppRail v-if="!['watch', 'home', 'ergou'].includes(route.name)" />
   <main>
-    <component :is="page" :initial-seat="initialSeat" :animate-seat="route.animateSeat" v-bind="route.name === 'hall' ? { grandEntrance: route.grandEntrance } : {}" />
+    <component :is="page" :key="route.params.chapter" :initial-seat="initialSeat" :animate-seat="route.animateSeat" v-bind="route.name === 'hall' ? { grandEntrance: route.grandEntrance } : {}" />
   </main>
   <CurtainWipe />
 </template>

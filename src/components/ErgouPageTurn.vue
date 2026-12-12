@@ -2,18 +2,69 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { sceneUrl } from '../ergouGuide';
 
-const props = defineProps({ from: String });
+const props = defineProps({ from: String, reverse: Boolean });
 const emit = defineEmits(['settled']);
 const canvas = ref();
-const duration = 860;
+const duration = 1160;
 let frame;
+
+// Keep both stationary halves visible beneath a two-sided sheet.
+// Copies are inert and disposable, so the live games retain their state.
+function bindSpread(holder, layer) {
+  const old = holder.querySelector(':scope > [data-outgoing=true]');
+  const next = holder.querySelector(':scope > [data-outgoing=false]');
+  if (!old || !next) return false;
+  const sign = props.reverse ? -1 : 1;
+  const faces = [old, next].map((source, index) => {
+    const side = index ? -sign : sign;
+    const face = document.createElement('div');
+    face.className = 'turn-face';
+    face.style.left = side > 0 ? '50%' : '0';
+    face.style.transformOrigin = side > 0 ? 'left center' : 'right center';
+    const copy = source.cloneNode(true);
+    copy.removeAttribute('data-outgoing');
+    copy.inert = true;
+    copy.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+    copy.querySelectorAll('canvas').forEach((el, i) => {
+      el.getContext('2d')?.drawImage(source.querySelectorAll('canvas')[i], 0, 0);
+    });
+    Object.assign(copy.style, { inset:'0 auto 0 ' + (side > 0 ? '-100%' : '0'), width:'200%' });
+    face.append(copy);
+    layer.append(face);
+    return face;
+  });
+  let start;
+  function turn(now) {
+    start ??= now;
+    const t = Math.min(1, (now - start) / duration);
+    const progress = t * t * (3 - 2 * t);
+    const lift = Math.sin(Math.PI * progress);
+    const edge = 50 + 50 * Math.cos(Math.PI * progress);
+    // Reveal the destination beneath the leading edge on the return stroke.
+    const clip = Math.min(50, edge);
+    holder.style.setProperty('--paper-top', clip + '%');
+    holder.style.setProperty('--paper-bottom', clip + '%');
+    faces.forEach((face, i) => {
+      const angle = sign * (i - progress) * 180;
+      face.style.transform = 'perspective(210vw) rotateY(' + angle + 'deg) skewY(' + (-sign * lift * 3) + 'deg)';
+      face.style.setProperty('--lift', lift);
+      face.style.setProperty('--shine', (12 + 76 * progress) + '%');
+    });
+    if (t < 1) frame = requestAnimationFrame(turn);
+    else emit('settled');
+  }
+  frame = requestAnimationFrame(turn);
+  return true;
+}
 
 onMounted(() => {
   const surface = canvas.value;
   const holder = surface.parentElement.parentElement;
+  if (matchMedia('(orientation:landscape) and (min-width:761px)').matches &&
+      bindSpread(holder, surface.parentElement)) return;
   const ctx = surface.getContext('2d');
   const leaf = new Image();
-  leaf.src = sceneUrl('page-leaf');
+  leaf.src = '/assets/ergou/late/memoir.png';
   let began;
 
   function draw(now) {
@@ -36,7 +87,7 @@ onMounted(() => {
     if (ctx && width && height) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, width, height);
-      const extent = width * (.03 + .29 * flex);
+    const extent = width * (.03 + .39 * flex);
       const point = (arc, across) => {
         // Cross-sections widen toward the lifted corner. The last section
         // hooks back slightly, like the underside of a sheet curling over.
@@ -78,7 +129,9 @@ onMounted(() => {
       ctx.fillRect(0, 0, width, height);
       if (leaf.complete && leaf.naturalWidth) {
         const left = fold - tilt - extent * 1.3;
-        ctx.drawImage(leaf, left, -height * .08, tilt * 2 + extent * 1.6, height * 1.12);
+        ctx.drawImage(leaf, leaf.naturalWidth * .51, leaf.naturalHeight * .06,
+          leaf.naturalWidth * .39, leaf.naturalHeight * .86,
+          left, -height * .08, tilt * 2 + extent * 1.6, height * 1.12);
       }
       const [hingeX, hingeY] = point(0, .55);
       const [edgeX] = point(.86, .55);
@@ -118,8 +171,23 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="ergou-turn" aria-hidden="true">
+  <div class="ergou-turn" :class="{ 'turn-back': props.reverse }" aria-hidden="true">
     <canvas ref="canvas" class="ergou-turn-sheet"></canvas>
     <img v-if="from === 'rhythm'" class="ergou-turn-letter" :src="sceneUrl('scored-mail')" alt="">
   </div>
 </template>
+
+<style>
+.ergou .ergou-turn.turn-back:has(.turn-face) { transform:none }
+.turn-face {
+  position:absolute; top:0; width:50%; height:100%; overflow:hidden;
+  backface-visibility:hidden; will-change:transform; background:#e8bb83;
+  box-shadow:0 0 calc(60px * var(--lift)) #240f03ae;
+}
+.turn-face::after {
+  content:''; position:absolute; inset:0; z-index:20; opacity:var(--lift);
+  background:linear-gradient(97deg,#321502a1,transparent 30%,#fff4cd99 var(--shine),#72320966 92%,#ffdf9b);
+  box-shadow:inset 0 0 0 2px #ffe3ae,inset 0 0 38px #5024088c;
+}
+.turn-face * { animation-play-state:paused!important }
+</style>

@@ -1,0 +1,412 @@
+.ergou { grid-template-rows:auto auto minmax(0,1fr) auto; background:#25140e; }
+.memoir-controls {
+  display:grid; grid-template-columns:auto minmax(0,680px) auto; justify-content:space-between; align-items:center;
+  gap:16px; padding:6px 4vw max(6px,env(safe-area-inset-bottom)); min-height:60px;
+  border-top:1px solid #a2764e78; background:linear-gradient(#422619,#20120f);
+}
+.memoir-controls > button {
+  display:flex; align-items:center; justify-content:center; gap:8px; padding:7px 16px;
+  font:600 14px var(--ergou-serif); border-radius:32px; border:1px solid #dbab6b99;
+  color:#ffe4b6; background:linear-gradient(110deg,#442a1a,#6c422a,#372116); background-size:210%;
+  transition:background-position .48s,transform .36s cubic-bezier(.2,1.6,.36,1),box-shadow .4s;
+}
+.memoir-controls > button:last-child { grid-column:3; }
+.memoir-controls i { font:20px Georgia,serif; transition:transform .55s cubic-bezier(.18,.9,.2,1.25); }
+.memoir-controls > button:disabled { opacity:.45; }
+.memoir-controls > button:enabled:is(:hover,:focus-visible) { transform:translateY(-2px); background-position:right; box-shadow:0 4px 16px #e5ac522e; }
+.memoir-controls > button:enabled:active { transform:scale(.94); }
+.memoir-controls > button:first-child:enabled:hover i { transform:translateX(-4px); }
+.memoir-controls > button:last-child:enabled:hover i { transform:rotate(-300deg); }
+.memoir-controls .ergou-chapter-audio { display:flex; align-items:center; justify-content:center; gap:12px; }
+.memoir-controls .guide-audio { flex:1; max-width:410px; }
+.memoir-controls .ergou-track-list { flex-wrap:nowrap; }
+.memoir-controls .ergou-track-list button { white-space:nowrap; }
+.river-thread,.winter-walk,.winter-soldier { position:absolute; pointer-events:none; object-fit:contain; }
+.river-thread { width:45%;height:49%;left:28%;top:28%;opacity:var(--join); transition:opacity .4s; }
+.winter-walk { width:32%;height:18%;right:13%;top:11%;mask-image:radial-gradient(ellipse,black 25%,transparent 74%); }
+.winter-soldier { width:15%;height:25%;left:12%;bottom:19%; }
+.late-snow[data-depth="3"] .winter-soldier { animation:snow-fade 2s forwards; }
+@keyframes snow-fade { to {opacity:.23;filter:blur(2px)} }
+@media (orientation:portrait),(max-width:760px) {
+ .memoir-controls { gap:6px; grid-template-columns:1fr 1fr; padding:5px 10px; min-height:0; }
+ .memoir-controls > button { padding:5px; font-size:12px; }
+ .memoir-controls > button:last-child { grid-column:2; }
+ .memoir-controls .ergou-chapter-audio { grid-area:1/1/2/3; width:100%; }
+ .memoir-controls .ergou-track-list { display:grid; gap:2px; }
+ .memoir-controls .ergou-track-list button { padding:0 4px;min-height:22px;font-size:10px; }
+ .memoir-controls .guide-audio .seek input { width:60px; }
+}
+/* Portrait: reserve real rows for dialogue, scene and actions. */
+@media (orientation:portrait), (max-width:760px) {
+  .ergou .ergou-book[data-journal=true] {
+    display:grid;
+    grid-template-rows:auto auto minmax(0,1fr) auto;
+    padding:8px 0;
+    gap:5px;
+    background:linear-gradient(#231510e6,#25171044 50%,#180e0cdc),var(--stage-art) center/cover;
+  }
+  .ergou .ergou-book[data-journal=true] > .ergou-stage-frame {
+    position:relative; grid-area:3/1; height:auto; min-height:0;
+  }
+  .ergou .ergou-book[data-journal=true] :is(.ergou-page,.ergou-beat) { display:contents; }
+  .ergou .ergou-book[data-journal=true] .ergou-late { background:none; }
+  .ergou[data-beat] .ergou-book[data-journal=true] .ergou-page .ergou-page-heading,
+  .ergou[data-beat] .ergou-book[data-journal=true] .ergou-page .ergou-dialogue,
+  .ergou[data-beat] .ergou-book[data-journal=true] .ergou-page .ergou-page-foot,
+  .ergou[data-beat] .ergou-book[data-journal=true] .ergou-page .ergou-primary {
+    position:static; margin:0 5%; width:auto; translate:none; transform:none;
+  }
+  .ergou .ergou-book[data-journal=true] .ergou-page-heading {
+    grid-area:1/1; justify-self:start; display:flex; align-items:center; gap:8px;
+  }
+  .ergou .ergou-book[data-journal=true] .ergou-dialogue {grid-area:2/1; line-height:1.42}
+  .ergou .ergou-book[data-journal=true] .ergou-page-foot,
+  .ergou .ergou-book[data-journal=true] .ergou-primary {grid-area:4/1;justify-self:center}
+
+  .ergou .ergou-book[data-journal=true]:has(.ergou-primary) .ergou-page-foot {display:none}
+  .ergou .ergou-book[data-journal=true] .ergou-beat.ergou-ink-leave-active {display:none}
+  .ergou[data-beat=pieces] .ergou-late .late-pieces {inset:2% 55% 19% 6%}
+  .ergou[data-beat=pieces] .ergou-late .late-dossier {inset:10% 7% 28% 54%}
+  .ergou[data-beat=pieces] .ergou-late .late-case .late-note {inset:auto 6% 2%;width:auto}
+  .ergou-late[data-kind=pieces] .journal-art::before {top:10%}
+  .ergou .late-river .late-river-bank {top:4%;bottom:auto;height:40%}
+  .ergou .late-river .river-thread {top:5%;height:43%;width:30%;left:35%}
+  .ergou .late-river .late-river-bank:first-child {transform:translateX(calc(var(--join)*15%))}
+  .ergou .late-river .late-river-bank:nth-child(2) {transform:translateX(calc(var(--join)*-15%))}
+  .ergou .late-slider {bottom:26%;width:88%;left:6%;padding:3px 8px}
+  .ergou .late-spread .late-note {bottom:2%;left:6%;width:88%;padding:4px 7px}
+  .ergou .late-snow-memories {inset:12% 4% 52%;rotate:0deg}
+  .ergou .late-snow-memories figcaption {font-size:11px}
+  .ergou .late-snow-letter {inset:53% 20% 4%}
+  .ergou .late-snow-letter img {max-height:100%}
+  .ergou .winter-walk {top:0;height:13%}
+  .ergou .winter-soldier {bottom:4%;left:3%}
+  .ergou .late-recovered {bottom:9%;left:21%;width:73%}
+  .ergou .late-perspectives .late-prop {top:1%;bottom:50%;grid-template-rows:repeat(2,minmax(0,1fr))}
+  .ergou .late-perspectives .late-prop span {bottom:-13%;font-size:11px;white-space:nowrap}
+  .ergou .late-answers .answer-scene {inset:1% 5% 66%}
+  .ergou .late-answers .answer-line {top:36%;left:5%;width:90%;font-size:12px}
+  .ergou .late-answers .answer-options {inset:52% 6% 1%}
+  .ergou .late-close {align-content:start; padding-top:3%}
+  .ergou .late-close img {max-height:23vh}
+  .ergou .late-close .late-note {bottom:1%}
+  .ergou .ergou-late[data-kind=roll] .journal-art::before,
+  .ergou .ergou-late[data-kind=roll] .late-roll::before {top:0;width:min(83%,36vh)}
+  .ergou .late-roll-people {inset:55% 5% 15%}
+  .ergou .late-roll-people button {height:90%;min-height:0}
+  .ergou .late-roll .late-note {bottom:0}
+  .ergou .ergou-late[data-kind=reply] .journal-art::before {display:none}
+  .ergou .late-card-options {inset:1% 5% 50%;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .ergou .late-card-options img {max-height:100%}
+  .ergou .late-card-options span {font-size:11px;padding:2px 4px}
+  .ergou .late-writing {inset:53% 5% 1%;font-size:13px;line-height:1.35}
+  .ergou .late-writing textarea {height:46px}
+  .ergou .memoir-leaf .ergou-stage .ergou-archive {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:auto minmax(0,1fr);padding:4px 6% 22px;gap:4px}
+  .ergou .ergou-archive .ergou-archive-note {position:static;grid-column:1/-1;min-height:40px}
+  .ergou .ergou-archive-note p {padding:4px 8px;font-size:11px}
+  .ergou .ergou-archive button {width:100%;height:100%;grid-template-rows:minmax(0,1fr) auto;min-height:0}
+  .ergou .ergou-archive button img {height:100%;object-fit:contain;align-self:end}
+  .ergou .ergou-archive button[aria-pressed=true] {transform:none;filter:brightness(1.15)}
+  .ergou .ergou-archive button span {padding:1px 4px;font-size:11px}
+  .ergou .ergou-stage[data-kind=dust] .ergou-diary {bottom:5%}
+  .ergou .ergou-stage[data-kind=dust] .ergou-book-clues {top:43%}
+}
+@media (orientation:portrait), (max-width:760px) {
+  .ergou .ergou-stage[data-kind=dust] .ergou-diary .ergou-book-clues {width:39%; left:53%; gap:2px}
+  .ergou .ergou-stage[data-kind=dust] .ergou-book-clues .ergou-scrap {padding:2px 4px; min-height:23px; line-height:1.2; font-size:11px}
+  .ergou .late-river .late-river-bank {z-index:1}
+  .ergou .late-river .river-thread {width:24%;left:38%}
+  .ergou[data-beat=pieces] .late-dossier p {bottom:0;right:2%;font-size:12px}
+  .ergou[data-beat=pieces] .late-dossier img:not(.journal-clip) {margin-bottom:27%}
+  .ergou .late-roll .late-roll-people {top:57%;bottom:19%}
+  .ergou .late-roll-people button {height:100%}
+  .ergou .late-roll-people img {max-height:100%}
+  .ergou .late-roll .late-note {font-size:12px;padding:3px 6px}
+  .ergou .late-snow-letter {grid-template-rows:minmax(0,1fr) auto}
+  .ergou .late-snow-letter img {max-height:100%; min-height:0}
+  .ergou .late-postcard .late-writing {display:flex;flex-direction:column;gap:1px}
+  .ergou .late-postcard .late-writing textarea {height:36px}
+}
+
+.dust-strips.ergou-scraps {
+ position:absolute; inset:26% 11% 34% 56%; width:auto; rotate:-3deg; gap:6%;
+ filter:drop-shadow(2px 6px 4px #57240772);
+}
+.dust-strips .ergou-scrap { font:700 clamp(16px,1.7vw,30px) var(--ergou-serif); padding:0 9%; }
+.ergou .ergou-book .ergou-primary {
+ background:linear-gradient(#b43920,#83190e 65%,#9d3019); color:#fff0c9;
+ border:3px double #ffdd93; border-radius:40px; padding:8px 26px;
+ box-shadow:0 3px 0 #713015,0 5px 12px #68250866,inset 0 0 8px #f59e4066;
+}
+.ergou .ergou-page .closing-lines {
+ color:#80210d; font:800 clamp(18px,2vw,34px)/1.85 var(--ergou-serif);
+ background:none; box-shadow:none; text-shadow:0 1px #fff3c8; padding:1em 0;
+}
+.ergou .closing-lines strong {background:linear-gradient(transparent 60%,#ffc4508c 60% 95%,transparent 95%)}
+
+/* A continuous painted backdrop with supertitles above the action. */
+.theater .ergou-book[data-journal] {min-height:0;height:100%;background:var(--stage-art) center/cover}
+.theater .memoir-leaf,.theater .ergou-late {
+ position:absolute;inset:0;background:var(--stage-art) center/cover no-repeat;
+}
+.theater .memoir-leaf .ergou-stage {position:absolute;inset:0}
+.theater .memoir-leaf::after,.theater .ergou-late::after {
+ content:'';position:absolute;inset:0;pointer-events:none;z-index:6;
+ background:linear-gradient(#140a06ec,transparent 29%,transparent 74%,#140905bb);
+}
+.theater .journal-art::after,.theater .journal-art::before,.theater .journal-land,
+.theater .ergou-stage > figcaption,.theater .late-roll::before {display:none}
+.theater .ergou-book[data-journal] .ergou-page::before {display:none}
+.theater .ergou-book[data-journal] .ergou-page .ergou-page-heading {
+ display:flex;align-items:center;gap:12px;background:none;color:#fff1c8;padding:0;
+}
+.theater[data-beat] .ergou-book[data-journal] .ergou-page h2 {
+ font:700 clamp(24px,2.45vw,46px)/1.25 var(--ergou-serif);color:#ffe6af;text-shadow:0 2px 8px #250e04;
+ background:none;width:auto;height:auto;margin:0;
+}
+.theater .ergou-page h2::after {display:none}
+.theater .ergou-page .ergou-kicker {color:#ffe4b2;background:#812719;padding:4px 10px;clip-path:var(--torn-paper)}
+.theater[data-beat] .ergou-book[data-journal] .ergou-page .ergou-dialogue {
+ font:600 clamp(16px,1.4vw,26px)/1.65 var(--ergou-serif);
+ text-shadow:0 2px 5px #130601,0 0 12px #120703; color:#fff3d6;
+ background:none;box-shadow:none;border:none;padding:0;margin:0;clip-path:none;text-align:left;
+}
+.theater[data-beat] .ergou-book[data-journal] .ergou-page .ergou-dialogue span {
+ display:inline;color:#ffcf80;margin-right:1em;font:inherit;
+}
+.theater .ergou-book[data-journal] .ergou-page-foot {
+ background:none;border:0;color:#ffe1ad;display:flex;gap:8px;align-items:center;padding:0;margin:0;
+}
+.theater .ergou-page-foot:empty {display:none}
+.theater .ergou-book .ergou-quiet,.theater .ergou-page .ergou-actions button:not(.ergou-primary) {
+ color:#ffeac5;background:#271208bc;border:1px solid #dfb88185;border-radius:25px;padding:6px 14px;
+}
+.theater .ergou-book .ergou-primary {font-size:clamp(15px,1.22vw,22px)}
+.theater .ergou-book .ergou-page .ergou-beat {pointer-events:none}
+.theater .ergou-book .ergou-page :is(button,a) {pointer-events:auto}
+.theater .ergou-page :is(.ergou-feedback,.ergou-instruction,.ergou-music-cue) {
+ color:#fff0cc;text-align:center;text-shadow:0 1px 4px #000,0 0 10px #000;font-size:clamp(14px,1.1vw,20px)
+}
+.theater .ergou-book:not([data-journal=true]) {display:block}
+.theater .ergou-book:not([data-journal=true]) > .ergou-stage-frame {position:absolute;inset:0;height:auto;min-height:0;aspect-ratio:auto}
+.theater .ergou-book:not([data-journal=true]) .ergou-page {
+ position:absolute;inset:0;width:auto;margin:0;padding:0;display:block;background:none;pointer-events:none;min-height:0;
+}
+.theater .ergou-book:not([data-journal=true]) .ergou-beat {display:contents}
+.theater .ergou-book:not([data-journal=true]) .ergou-beat > :not(.ergou-dialogue) {
+ position:absolute;bottom:5%;left:50%;translate:-50% 0;max-width:72%;width:max-content;
+}
+.theater .ergou-activity {justify-items:center;gap:6px}
+.theater .ergou-activity .ergou-actions {justify-content:center}
+.theater .ergou-beat:has(> .ergou-primary) > :is(.ergou-instruction,.ergou-activity),
+.theater[data-beat=dust] .ergou-progress,.theater[data-beat=suspect] .ergou-progress,
+.theater .ergou-activity:has(.ergou-letter-read) .ergou-instruction {display:none}
+.theater .ergou-book:not([data-journal=true]) .ergou-page-foot {position:absolute;right:3%;bottom:4%}
+.theater .ergou-stage .ergou-desk {opacity:.48}
+.theater .ergou-stage .ergou-diary {left:50%;bottom:10%;width:min(40%,52vh)}
+.theater .ergou-stage[data-kind=cover] .ergou-photo-prop {left:auto;right:17%;bottom:15%}
+.theater .ergou-stage .ergou-glasses {left:26%}
+.theater .dust-strips {inset:44% 29% 21%;rotate:-4deg}
+.theater .ergou-stage .ergou-group-photo {width:min(49%,62vh);left:22%;top:52%}
+.theater .ergou-stage .ergou-develop {right:12%}
+.theater .ergou-stage .ergou-camp {width:74%;left:13%}
+.theater .ergou-stage .ergou-camp-floor,.theater .ergou-mail-floor {display:none}
+.theater .ergou-stage .ergou-actor {width:min(27%,29vh);bottom:23%}
+.theater .ergou-stage .ergou-fire {bottom:19%;width:16%}
+.theater .ergou-stage .ergou-mail-layout {inset:22% 15% 24%;gap:2%;grid-template-rows:55% 43%;container-type:size}
+.theater .ergou-stage .ergou-recipient > img:first-child {max-height:43cqh;width:100%}
+.theater .ergou-stage .ergou-envelope img {height:29cqh}
+.theater .ergou-stage .ergou-archive {width:100%;padding:0 13%;top:10%;height:80%}
+.theater .ergou-stage .ergou-report img {right:23%}
+.theater .late-dossier {background:url('/assets/ergou/late/blank_lined_paper.webp') center/100% 100%;rotate:5deg}
+.theater .late-dossier :is(strong,p) {color:#48240f}
+.theater .late-roll-photo {display:block;inset:24% auto auto 7%;width:42%;height:54%}
+.theater .late-postcard .late-writing {background:#ffebc9ed;border-radius:4px}
+.theater .late-postcard h3,.theater .answer-line,.theater .late-snow-memories figcaption {color:#fff3d2;text-shadow:0 2px 5px #130801,0 0 12px #000}
+.theater .late-snow-letter img {max-height:15vh}
+.theater .late-snow-letter {min-height:0}
+.theater .late-pieces button {min-height:0}
+@media (orientation:landscape) and (min-width:761px) {
+ .theater[data-beat] .ergou-book[data-journal] .ergou-page .ergou-page-heading {position:absolute;left:4%;top:5%}
+ .theater[data-beat] .ergou-book[data-journal] .ergou-page .ergou-dialogue {position:absolute;left:38%;top:5%;width:57%}
+ .theater .ergou-book[data-journal=true] .ergou-page-foot {left:4%;bottom:3%}
+ .theater .ergou-book[data-journal=true] .ergou-page-foot .ergou-quiet {position:static}
+ .theater .ergou-book[data-journal=true] .ergou-primary {bottom:3%}
+ .theater .late-pieces {inset:20% 52% 14% 17%}
+ .theater .late-dossier {inset:24% 14% 24% 55%}
+ .theater .late-case .late-note {bottom:13%}
+ .theater .late-snow-memories {inset:26% 14% 40%}
+ .theater .late-perspectives .late-prop {top:19%}
+ .theater .late-postcard h3 {top:22%}
+ .theater .late-card-options {top:21%}
+ .theater .late-roll-people {top:27%}
+ .theater .late-roll-people button {height:90%}
+ .theater .late-close {padding:0}
+ .theater .late-close img {width:min(39%,43vh)}
+}
+.theater[data-beat=finale] .ergou-book .ergou-page .ergou-dialogue.closing-lines {
+ position:absolute;inset:0;width:100%;display:grid;place-items:center;text-align:center;
+ background:radial-gradient(ellipse,#160905cf,transparent 80%);color:#ffe5a7;
+ font-size:clamp(22px,3vw,54px);line-height:1.9;text-shadow:0 2px 8px #210a00;
+}
+.theater .closing-lines strong {background:none}
+@media (orientation:portrait),(max-width:760px) {
+ .theater .ergou-book[data-journal=true] .ergou-late {background:none}
+ .theater .ergou-late::after {display:none}
+ .theater .ergou-book[data-journal=true] {background:linear-gradient(#150905f5,transparent 50%,#160906c9),var(--stage-art) center/cover}
+ .theater[data-beat] .ergou-book[data-journal] .ergou-page h2 {font-size:21px}
+ .theater[data-beat] .ergou-book[data-journal] .ergou-page .ergou-dialogue {font-size:15px;line-height:1.45}
+ .theater .ergou-book:not([data-journal=true]) .ergou-page-heading {position:absolute;top:3%;left:5%}
+ .theater .ergou-book:not([data-journal=true]) .ergou-dialogue {position:absolute;top:11%;left:5%;width:90%}
+ .theater .ergou-book:not([data-journal=true]) .ergou-beat > :not(.ergou-dialogue) {bottom:11%;max-width:92%}
+ .theater .ergou-book:not([data-journal=true]) .ergou-beat > :is(.ergou-primary,.ergou-actions),
+ .theater[data-beat=cover] .ergou-book .ergou-beat .ergou-activity {bottom:3%}
+ .theater .ergou-book:not([data-journal=true]) .ergou-page-foot {bottom:1%;right:4%}
+ .theater .ergou-book .ergou-primary {padding:6px 14px}
+ .theater .ergou-stage .ergou-diary {width:58%;bottom:15%}
+ .theater .ergou-stage[data-kind=cover] .ergou-photo-prop {right:4%;bottom:17%}
+ .theater .dust-strips {inset:39% 12% 29%}
+ .theater .ergou-stage .ergou-group-photo {left:5%;width:70%}
+ .theater .ergou-stage .ergou-develop {right:2%;width:23%}
+ .theater .ergou-stage .ergou-camp {width:100%;left:0}
+ .theater .ergou-stage .ergou-actor {bottom:31%;width:28%}
+ .theater .ergou-stage .ergou-fire {bottom:24%;width:21%}
+ .theater .ergou-stage .ergou-mail-layout {inset:25% 4% 29% 9%}
+ .theater .ergou-stage .ergou-archive {padding:0 4%;top:20%;height:57%;align-items:center}
+ .theater .ergou-stage .ergou-archive button img {max-height:17vh}
+ .theater .ergou-stage .ergou-archive-note {top:10%}
+ .theater .ergou-stage .ergou-report img {right:15%;bottom:15%}
+ .theater .late-roll-photo {inset:0 10% auto;width:80%;height:53%}
+ .theater .late-dossier strong {left:0;width:100%;font-size:12px}
+ .theater .late-snow-letter img {max-height:100%}
+ .theater .ergou-page :is(.ergou-feedback,.ergou-instruction,.ergou-music-cue) {font-size:12px}
+ .theater[data-beat=finale] .ergou-book .ergou-beat .ergou-actions {width:94%;justify-content:center;gap:4px}
+ .theater .ergou-book .ergou-quiet,.theater .ergou-page .ergou-actions button:not(.ergou-primary) {padding:4px 9px;font-size:12px}
+}
+.theater .ergou-book:not([data-journal=true]) .ergou-page {place-self:stretch;height:100%;width:100%}
+.theater .ergou-book[data-journal] .ergou-page-foot .ergou-quiet {color:#ffe4b2;white-space:nowrap}
+.theater .ergou-book[data-journal] .ergou-page-foot {width:max-content}
+.theater .ergou-book[data-journal] .ergou-page .ergou-page-heading {width:max-content}
+.theater[data-beat] .ergou-book[data-journal] .ergou-page .ergou-page-foot > .ergou-quiet {position:static}
+.theater .ergou-book:not([data-journal=true]) .ergou-page {transform:none}
+.theater .ergou-book[data-journal] .ergou-page-foot:empty {display:none}
+.theater .memoir-leaf[data-scene=dust] {background-position:center top;background-size:cover}
+.theater .ergou-book[data-journal] .ergou-page-foot .ergou-music-cue {color:#ffdda2}
+.ergou.theater {background:linear-gradient(#1b0c06d9,#20110a42 24% 78%,#160903de),var(--stage-art) center/cover}
+.theater .ergou-header,.theater .ergou-chapters,.theater .memoir-controls {
+ background:#1e0c0675;backdrop-filter:blur(6px);border-color:#ffcf832d;
+}
+.theater .ergou-chapters {background:linear-gradient(#1e0c0675,#180a05d6)}
+.theater .memoir-controls {background:linear-gradient(#170a07df,#1f0d0670)}
+.theater .ergou-page[data-feedback=true] .ergou-dialogue {color:#ffe4ab}
+@keyframes stage-voice {from {opacity:0;translate:0 5px}}
+.theater .memoir-leaf:not([data-scene=finale])::before {
+ content:'';position:absolute;inset:0;pointer-events:none;z-index:5;
+ background:radial-gradient(ellipse at 20% 60%,#ffce7633,transparent 35%),radial-gradient(ellipse at 70% 70%,#ff9a371a,transparent 40%);
+ mix-blend-mode:screen;animation:stage-warmth 4s ease-in-out infinite alternate;
+}
+@keyframes stage-warmth {from {opacity:.25} to {opacity:.94}}
+.theater .ergou-book .ergou-letter-read {padding:7px 16px;rotate:-1deg}
+.theater .ergou-book .ergou-letter-read p {margin:0}
+.theater .ergou-stage .ergou-camp .ergou-actor {filter:drop-shadow(0 8px 8px #1809019c)}
+.theater .memoir-leaf[data-scene=dust] {background-image:linear-gradient(transparent 55%,#1b0d05ef 98%),var(--stage-art)}
+.theater .ergou-book .ergou-page .closing-lines strong {animation:remembrance 1.6s ease-out both}
+@keyframes remembrance {from {opacity:0;filter:blur(6px);transform:translateY(12px)}}
+@media (orientation:portrait),(max-width:760px) {
+ .theater[data-beat] .ergou-book[data-journal=true] .ergou-page .ergou-dialogue {margin:0 5%;width:90%}
+ .theater .ergou-book[data-journal=true] .ergou-page-heading {margin:0 5%}
+ .theater .ergou-book[data-journal=true] .ergou-page-foot {margin:0;max-width:96vw}
+ .theater .ergou-book[data-journal] .ergou-page-foot .ergou-music-cue {font-size:11px}
+ .theater .ergou-page .ergou-letter-read p {font-size:12px;line-height:1.4}
+ .theater .ergou-book .ergou-page .ergou-activity {gap:3px}
+ .theater .ergou-book .ergou-page .ergou-activity .ergou-progress {display:none}
+ .theater[data-beat=finale] .ergou-book .ergou-beat .ergou-actions {max-width:98%;bottom:2%}
+}
+@media (max-height:540px) and (orientation:landscape) {
+ .ergou.theater {min-height:590px}
+}
+.theater[data-beat=finale] .ergou-book[data-journal] .ergou-page .ergou-dialogue.closing-lines {
+ font:800 clamp(21px,3vw,54px)/1.9 var(--ergou-serif);color:#ffe5a7;
+ text-shadow:0 2px 7px #140703,0 0 22px #ffb12966;
+}
+.theater[data-beat=finale] .ergou-page-heading {visibility:hidden}
+.theater[data-beat=finale] .ergou-page .ergou-actions {justify-content:center}
+.theater .ergou-book .ergou-page .ergou-primary {white-space:nowrap}
+@media (orientation:portrait),(max-width:760px) {
+ .theater .ergou-book:not([data-journal=true]) .ergou-dialogue {top:10%}
+ .theater .ergou-stage .ergou-mail-layout {top:28%}
+ .theater .ergou-book:not([data-journal=true]) .ergou-page-heading {top:2%}
+}
+/* Each restored fragment brings the portrait into focus. */
+.theater .late-dossier::before {
+ content:"";position:absolute;inset:15% 10% 24%;pointer-events:none;
+ background:url('/assets/ergou/late/ergou.webp') center/contain no-repeat;
+ filter:sepia(.42) brightness(calc(.38 + var(--restore) * .62));
+ opacity:calc(.28 + var(--restore) * .72);mix-blend-mode:multiply;
+ transition:opacity .85s ease,filter .85s ease;
+}
+.theater .late-dossier p {margin:0;bottom:3%;right:9%;font-size:clamp(11px,1vw,17px)}
+.theater .late-dossier strong {top:6%;width:100%;left:0;rotate:0deg}
+.theater .late-dossier img:not(.journal-clip) {height:18%;margin-bottom:10%}
+.theater .ergou-page[data-feedback=true] .ergou-dialogue {animation:stage-voice .38s ease-out}
+.theater[data-motion=false] *,.theater[data-motion=false] *::before,.theater[data-motion=false] *::after {
+ animation:none!important;transition:none!important
+}
+
+/* Dissolve the whole composition so the illustration and captions change together. */
+html:has(.theater[data-motion=true])::view-transition-old(root),
+html:has(.theater[data-motion=true])::view-transition-new(root) {
+  mix-blend-mode:normal;
+  animation:ergou-dissolve-in .68s cubic-bezier(.4,0,.22,1) both;
+}
+html:has(.theater[data-motion=true])::view-transition-old(root) {
+  animation-name:ergou-dissolve-out;
+}
+@keyframes ergou-dissolve-in {
+  from {opacity:0}
+  38% {opacity:.15}
+  to {opacity:1}
+}
+@keyframes ergou-dissolve-out {
+  from {filter:brightness(1)}
+  to {filter:brightness(.65)}
+}
+
+/* Keep light changes behind the actors, touch targets and text. */
+.theater .ergou-book {--shade:transparent}
+.theater .ergou-book[data-focus=true] {--shade:rgba(16,9,6,.33)}
+.theater:is([data-beat=letters],[data-beat=rhythm],[data-beat=language],[data-beat=roll],[data-beat=pieces],[data-beat=reply]) .ergou-book[data-focus=true] {
+  --shade:rgba(17,9,5,.46)
+}
+.theater[data-beat=farewell] .ergou-book[data-focus=true] {--shade:rgba(9,16,30,.22)}
+.theater[data-beat=village] .ergou-book[data-focus=true] {--shade:transparent}
+.theater .ergou-camera::after {
+  content:'';position:absolute;inset:0;pointer-events:none;
+  background-color:var(--shade);transition:background-color .65s ease;
+}
+.theater .ergou-stage:is([data-kind=portraits],[data-kind=language],[data-kind=rhythm],[data-kind=letters]) .ergou-camera {
+  filter:saturate(.94);
+}
+.theater .ergou-stage[data-kind=letters][data-lit=false] .ergou-camera {filter:brightness(.64)}
+.theater .ergou-late,.theater .memoir-leaf[data-scene=dust] {
+  background-color:var(--shade);background-blend-mode:multiply;
+  transition:background-color .65s ease;
+}
+@media (orientation:portrait),(max-width:760px) {
+  .theater .ergou-book[data-journal=true] {
+    background-color:var(--shade);background-blend-mode:multiply;transition:background-color .65s ease;
+  }
+  .theater .ergou-book[data-journal=true] .ergou-late {background-color:transparent}
+}
+
+/* Separate the two lines of dialogue in time, even while the scenes overlap. */
+.theater[data-motion=true] .ergou-page-heading {view-transition-name:ergou-heading}
+.theater[data-motion=true] .ergou-dialogue {view-transition-name:ergou-voice}
+::view-transition-group(ergou-heading),::view-transition-group(ergou-voice) {animation:none}
+::view-transition-old(ergou-heading),::view-transition-old(ergou-voice) {
+  animation:ergou-caption .2s ease-in reverse both;
+}
+::view-transition-new(ergou-heading),::view-transition-new(ergou-voice) {
+  animation:ergou-caption .31s .34s ease-out both;
+}
+@keyframes ergou-caption {from {opacity:0} to {opacity:1}}
