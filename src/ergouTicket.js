@@ -30,3 +30,33 @@ export async function makeTicket(record, vertical) {
   }
   return canvas.toDataURL();
 }
+
+export function makeLetter(record) {
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  const lines = [];
+  ctx.font = '32px serif';
+  let line = '';
+  for (const char of record.letter) {
+    if (char === '\n' || ctx.measureText(line+char).width > 880) {
+      lines.push(line);
+      line = '';
+    }
+    if (char !== '\n') line += char;
+  }
+  lines.push(line);
+  canvas.width = 1040;
+  canvas.height = Math.max(620,300+lines.length*54);
+  ctx.fillStyle = '#f5deb5';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.strokeStyle = ctx.fillStyle = '#852a17';
+  ctx.strokeRect(28,28,984,canvas.height-56);
+  ctx.font = '46px serif';
+  ctx.fillText('一封跨越时空的家书',80,110);
+  ctx.font = '32px serif';
+  ctx.fillStyle = '#432317';
+  lines.forEach((text,i)=>ctx.fillText(text,80,200+i*54));
+  ctx.font = '24px serif';
+  ctx.fillText('山河有声   ·   寻找李二狗     '+record.serial,80,canvas.height-70);
+  return canvas.toDataURL();
+}

@@ -1,9 +1,15 @@
+import { loadEnv } from 'vite';
+import { resolve } from 'node:path';
 import { WebSocketServer } from 'ws';
 import { Ensemble } from '../cloudflare/ergouRoom.js';
 
-export function installRooms({ httpServer }) {
+export function installRooms({ httpServer, config }) {
+  const env = {
+    ...loadEnv(config.mode, resolve(config.root, 'backend'), 'DEEPSEEK_'),
+    ...loadEnv(config.mode, config.envDir, 'DEEPSEEK_'),
+  };
   const rooms = new Map();
-  const server = new WebSocketServer({ noServer: true, maxPayload: 4096 });
+  const server = new WebSocketServer({ noServer: true, maxPayload: 32768 });
   httpServer.on('upgrade', (req, socket, head) => {
     const code = req.url.match(/^\/ws\/ergou\/(\d{6})$/)?.[1];
     if (!code) return;
@@ -12,6 +18,7 @@ export function installRooms({ httpServer }) {
         let timer;
         const peers = new Set();
         const room = new Ensemble({
+          env,
           sockets: () => peers,
           save(state, deadline) {
             clearTimeout(timer);

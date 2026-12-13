@@ -1,5 +1,5 @@
 // Seconds from the performance recording. Empty entries clear the line during breaks.
-const lines = [
+export const lines = [
   [0,'四连二班'],
   [5,'原川里　饥饿的豺狼'],
   [10,'虎视眈眈　目露凶光'],

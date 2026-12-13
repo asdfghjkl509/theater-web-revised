@@ -1,3 +1,4 @@
+import { answer } from './stageAI.js';
 import manifest from '../public/assets/seat_manifest.json' with { type: 'json' };
 import guide from '../src/ergouIntro.json' with { type: 'json' };
 import { cues, cueAt, duration, finaleTransitionMs, groupFrame, moods, positionAt, modes, photos } from '../src/ergouScore.js';
@@ -5,7 +6,12 @@ import { cues, cueAt, duration, finaleTransitionMs, groupFrame, moods, positionA
 const seatIds = new Set(manifest.seats.map(s => s.id));
 const uuid = () => crypto.randomUUID();
 function send(ws, data) {
-  if (ws.readyState === 1) ws.send(JSON.stringify(data));
+  if (ws.readyState !== 1) return;
+  if (ws.deserializeAttachment()?.stp) {
+    const type = data.type === 'state' ? 'SNAPSHOT' : data.type.toUpperCase();
+    data = { version:1, type, seq:data.seq ?? data.version ?? 0, timestamp:Date.now(), payload:data };
+  }
+  ws.send(JSON.stringify(data));
 }
 
 // Both Durable Objects and Vite supply sockets and a single deadline timer.
@@ -40,7 +46,7 @@ export class Ensemble {
       }
     }
     member.expires = 0;
-    ws.serializeAttachment({ id: member.id, recent: [] });
+    ws.serializeAttachment({ id: member.id, recent: [], stp:event.stp });
     send(ws, { type: 'joined', id: member.id, token: member.token, code });
   }
   advance(now) {
@@ -67,13 +73,21 @@ export class Ensemble {
       member.completedAt = now;
       member.serial = this.state.code+'-'+uuid().slice(0,6).toUpperCase();
     }
-    Object.assign(this.state, { phase: 'finale', person: null, playing: false, ended: now });
+    Object.assign(this.state, { mic:false, caption:null, phase: 'finale', person: null, playing: false, ended: now });
   }
   apply(member, { action, value }, now) {
     const r = this.state;
     const node = cueAt(positionAt(r,now));
-    if (action === 'chat' && typeof value === 'string' && value.trim()) {
-      r.chat.push({ name: member.name, text: value.trim().slice(0, 160), at: now, id: uuid(), node, phase: r.phase });
+    const sharing = action === 'card' && r.phase === 'show' && member.id === r.host;
+    const text = sharing && typeof value !== 'string' ? value?.text : value;
+    if ((action === 'chat' || sharing) && typeof text === 'string' && text.trim()) {
+      const entry = { name: member.name, text: text.trim().slice(0, sharing ? 1000 : 160), at: now, id: uuid(), node, phase: r.phase };
+      if (sharing) {
+        entry.kind = 'card';
+        if (typeof value.question === 'string') entry.question = value.question.trim().slice(0,900);
+        r.card = entry;
+      }
+      r.chat.push(entry);
       if (r.chat.length > 300) r.chat.shift();
       return;
     }
@@ -90,6 +104,32 @@ export class Ensemble {
         Object.assign(r, { phase: 'countdown', startAt: now + 3000, updated: now + 3000, playing: true, audience: r.members.length });
       } else return '请先入座并等待主持人开演';
     } else if (r.phase === 'show') {
+      if (action === 'letter') {
+        if (member.sent) return '本场已寄出家书';
+        member.sent = true;
+        r.lastLetter = now;
+        r.letters = (r.letters || 0) + 1;
+        return;
+      }
+      if (action === 'vote' && r.poll && [0,1].includes(value)) {
+        r.poll.votes[member.id] = value;
+        return;
+      }
+      if (member.id === r.host) {
+        if (action === 'inviteLetter') { r.invitation = now; return; }
+        if (action === 'mic') { r.mic = value === true; r.caption = null; return; }
+        if (action === 'poll') { r.poll = { node, votes:{} }; return; }
+        if (action === 'translation' && r.mic && r.caption && r.caption.text === value?.text && typeof value.english === 'string') {
+          r.caption.english = value.english.slice(0,500);
+          return;
+        }
+        if (action === 'translation') return;
+        if (action === 'caption' && r.mic && typeof value === 'string') {
+          r.caption = { text:value.slice(0,300), at:now };
+          r.transcript = [...(r.transcript || []),r.caption.text].slice(-60);
+          return;
+        }
+      }
       if (action === 'reaction' && moods.includes(value)) member.votes[node] = value;
       else if (action === 'rhythm' && cues[node].rhythm && r.playing) {
         if (now - (member.beat || 0) < 160) return;
@@ -123,11 +163,11 @@ export class Ensemble {
       if (action === 'replay') {
         if (member.id !== r.host) return '仅主持人可重新欣赏';
         for (const viewer of r.members) {
-          for (const key of ['lit','clap','note','beat','completedAt','serial']) delete viewer[key];
+          for (const key of ['sent','lit','clap','note','beat','completedAt','serial']) delete viewer[key];
           viewer.votes = {};
         }
         Object.assign(r, {
-          phase:'countdown', mode:'video', startAt:now+3000, updated:now+3000,
+          letters:0, invitation:null, poll:null, card:null, caption:null, transcript:[], mic:false, phase:'countdown', mode:'video', startAt:now+3000, updated:now+3000,
           playing:true, position:0, watched:0, photo:0, beats:0, wave:0,
           ended:null, audience:r.members.length,
         });
@@ -142,17 +182,33 @@ export class Ensemble {
   }
   snapshot() {
     const r = this.state;
-    const members = r.members.map(({ token, ...member }) => member);
+    const members = r.members.map(({ token, lastSeq, aiTimes, ...member }) => member);
     const votes = cues.map((_,i) => moods.map(mood => members.filter(m => m.votes[i] === mood).length));
     return { ...r, members, votes, type: 'state', now: Date.now() };
   }
-  publish() {
+  publish(action, member) {
     const r = this.state;
     const times = [];
     if (r) {
       r.version++;
-      const snapshot = this.snapshot();
-      for (const ws of this.store.sockets()) if (ws.deserializeAttachment()?.id) send(ws, snapshot);
+      const fields = {
+        chat:[], reaction:[], rhythm:['beats','wave'], play:['position','updated','playing','watched','person'],
+        seek:['position','updated','playing','watched','person'], caption:['caption'], translation:['caption'], mic:['mic','caption'],
+        poll:['poll'], vote:['poll'], card:['card'], inviteLetter:['invitation'], letter:['letters','lastLetter'],
+      };
+      let delta, snapshot;
+      if (Object.hasOwn(fields,action)) {
+        const patch = Object.fromEntries(fields[action].map(key => [key,r[key]]));
+        if (action === 'reaction') patch.votes = this.snapshot().votes;
+        delta = { type:action, version:r.version, patch };
+        if (action === 'chat' || action === 'card') delta.entry = r.chat.at(-1);
+        if (action === 'reaction' || action === 'letter') delta.member = { id:member.id, votes:member.votes, sent:member.sent };
+      }
+      for (const ws of this.store.sockets()) {
+        const peer = ws.deserializeAttachment();
+        if (peer?.id) send(ws, peer.stp && delta ? delta : (snapshot ??= this.snapshot()));
+      }
+      if (r.flushAt) times.push(r.flushAt);
       for (const m of r.members) if (m.expires) times.push(m.expires);
       if (r.phase === 'countdown') times.push(r.startAt);
       else if (r.playing) times.push(r.updated + (duration - r.position) * 1000);
@@ -160,22 +216,31 @@ export class Ensemble {
     return this.store.save(r, Math.ceil(Math.min(...times)));
   }
   tick() {
-    this.advance(Date.now());
-    return this.publish();
+    const r = this.state;
+    const now = Date.now();
+    const rhythm = r?.flushAt <= now && r.phase === 'show' && positionAt(r,now) < duration && !r.members.some(m => m.expires && m.expires <= now);
+    if (r && r.flushAt <= now) delete r.flushAt;
+    this.advance(now);
+    return this.publish(rhythm ? 'rhythm' : undefined);
   }
   close(ws, leave = false) {
     const member = this.state?.members.find(m => m.id === ws.deserializeAttachment()?.id);
     if (!member) return;
     ws.serializeAttachment({});
+    if (member.id === this.state.host) this.state.mic = false;
     member.expires = leave ? 1 : Date.now() + 25000;
     return this.tick();
   }
   message(ws, raw) {
-    if (typeof raw !== 'string' || raw.length > 2048) return ws.close(1008);
+    if (typeof raw !== 'string' || raw.length > 16000) return ws.close(1008);
     let event;
     try { event = JSON.parse(raw); } catch { return ws.close(1008); }
+    if (event?.version === 1 && Number.isSafeInteger(event.seq) && typeof event.type === 'string') {
+      const action = { RESUME:'join', GROUPFRAME:'groupFrame', INVITELETTER:'inviteLetter' }[event.type] || event.type.toLowerCase();
+      event = { ...event.payload, action, seq:event.seq, stp:true };
+    }
     if (!event?.action) return ws.close(1008);
-    const { id, code, recent } = ws.deserializeAttachment() || {};
+    const { id, code, recent, stp } = ws.deserializeAttachment() || {};
     if (code) {
       const issue = this.join(ws, code, event);
       if (issue) { send(ws, { type: 'error', message: issue }); ws.close(4404); }
@@ -185,13 +250,49 @@ export class Ensemble {
     const member = this.state?.members.find(m => m.id === id);
     if (!member) return ws.close(4404);
     const stamps = recent.filter(t => t > now - 5000);
-    if (stamps.length >= 45) return;
-    ws.serializeAttachment({ id, recent: [...stamps, now] });
+    if (stamps.length >= 120) return send(ws,{type:'error',seq:event.seq,message:'操作过于频繁'});
+    ws.serializeAttachment({ id, stp, recent: [...stamps, now] });
     if (event.action === 'leave') return this.close(ws, true);
     if (event.action === 'sync') return send(ws, { type: 'clock', echo: event.value, now });
+    const { action, value, seq } = event;
+    if (action === 'snapshot') return send(ws,this.snapshot());
+    if (action === 'signal') {
+      for (const peer of this.store.sockets()) {
+        if (this.state.mic && value?.to && peer.deserializeAttachment()?.id === value.to && [id,value.to].includes(this.state.host)) {
+          send(peer,{type:'signal',from:id,signal:value.signal});
+        }
+      }
+      return;
+    }
+    if (action === 'ai') {
+      if (!['show','finale'].includes(this.state.phase)) return send(ws,{type:'answer',seq,failed:true,text:'请等待开演'});
+      member.aiTimes = (member.aiTimes || []).filter(t => t > now-60000);
+      if (member.aiTimes.length >= 18) return send(ws,{type:'answer',seq,text:'请求较多，请稍后再试',failed:true});
+      member.aiTimes.push(now);
+      return answer(this.store.env, this.state, member, value, now).then(result => send(ws,{type:'answer',seq,...result}));
+    }
+    const ack = () => send(ws,{type:'ack',seq});
+    if (stp && seq <= (member.lastSeq || 0)) return ack();
+    const phase = this.state.phase;
+    const size = this.state.members.length;
     this.advance(now);
+    const changed = size !== this.state.members.length || phase !== this.state.phase;
     const issue = this.apply(member, event, now);
-    if (issue) send(ws, { type: 'error', message: issue });
-    return this.publish();
+    if (issue) {
+      send(ws, { type:'error', seq, message:issue });
+      if (changed) return this.publish();
+      return;
+    }
+    if (stp) {
+      member.lastSeq = seq;
+      if (action !== 'rhythm') ack();
+    }
+    if (changed) return this.publish();
+    if (action === 'rhythm') {
+      if (this.state.flushAt) return;
+      this.state.flushAt = now + 200;
+      return this.store.save(this.state,Math.min(this.state.flushAt,...this.state.members.map(m=>m.expires || Infinity)));
+    }
+    return this.publish(action, member);
   }
 }

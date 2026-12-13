@@ -187,8 +187,16 @@ input:not([type=range]):is(:hover,:focus),.transport select:is(:hover,:focus){bo
   .trio span{padding:1px 2px}
   .trio button:nth-child(2) span{bottom:24%}
 }
-.portrait{position:absolute;inset:0;display:grid;place-items:center;z-index:4;background:#17080177;overflow:auto;padding:1em}
+.chat-card{display:block;width:100%;margin:.6em 0;padding:.8em;text-align:left;background:#54271b;border-left:3px solid var(--gold);color:var(--gold);font-size:.92em}
+.chat-card small{float:right;color:var(--dim)}
+.chat-card span{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;white-space:pre-line;color:#ffebcf;margin:.45em 0;line-height:1.6}
+.chat-card .card-question{color:var(--gold);font-weight:600;-webkit-line-clamp:2}
+.portrait{position:absolute;inset:0;display:flex;z-index:4;background:#17080177;padding:1em}
 .portrait>div{
+  display:flex;
+  flex-direction:column;
+  max-height:100%;
+  min-width:0;
   width:min(100%,32em);
   margin:auto;
   color:#39291c;
@@ -202,9 +210,13 @@ input:not([type=range]):is(:hover,:focus),.transport select:is(:hover,:focus){bo
   padding:1.5em 1.8em;
   animation:panel-in .32s ease-out;
 }
-.portrait h2{color:#7e2f20;font-size:1.65em;letter-spacing:.13em;font-weight:700}
+.profile-heading{display:flex;align-items:center;gap:.55em;margin-bottom:.5em;flex-wrap:wrap}
+.profile-body{overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
+.portrait h2{margin-right:auto;color:#7e2f20;font-size:1.65em;letter-spacing:.13em;font-weight:700}
 .portrait small{color:#805532;display:block;padding-bottom:.65em;border-bottom:1px solid #976c3c66}
-.portrait button{float:right;font-size:.85em;color:#793424;background:#fff4db66;border-color:#9f744b88}
-.portrait button:hover{background:#ffefd0}
+.portrait button{font-size:.85em;color:#793424;background:#fff4db66;border-color:#9f744b88;white-space:nowrap}
+.portrait button:enabled:hover{background:#ffefd0;transform:none}
 .portrait p{margin-top:.65em;font-size:.95em;line-height:1.8}
 @media(max-width:640px){.modebar{gap:.3em;font-size:14px}.portrait{font-size:13px;padding:.45em}.portrait>div{padding:1.35em}.nowPlaying{margin-top:.7em}}
+
+.activity nav button{font-size:clamp(13px,1vw,18px);padding-inline:.2em}

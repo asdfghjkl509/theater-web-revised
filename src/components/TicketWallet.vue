@@ -7,6 +7,7 @@ const designs = ['eternal-wave', 'the-message', ergou, 'metamorphosis'];
 const collection = props.shows.filter(show => designs.includes(show.id));
 const selected = ref(null);
 const vertical = ref(false);
+const back = ref(false);
 const personal = ref('');
 const failed = ref(false);
 
@@ -36,15 +37,16 @@ function inspect(show) {
   serial.value = records.value[0]?.serial;
 }
 
-watch([current, vertical], async ([record, portrait], _, onCleanup) => {
+watch(current,()=>{ back.value = false; });
+watch([current, vertical, back], async ([record, portrait, reverse], _, onCleanup) => {
   personal.value = '';
   failed.value = false;
   if (!record) return;
   let cancelled = false;
   onCleanup(() => { cancelled = true; });
   try {
-    const { makeTicket } = await import('../ergouTicket');
-    const image = await makeTicket(record, portrait);
+    const { makeTicket, makeLetter } = await import('../ergouTicket');
+    const image = reverse && record.letter ? makeLetter(record) : await makeTicket(record, portrait);
     if (!cancelled) personal.value = image;
   } catch {
     if (!cancelled) failed.value = true;
@@ -72,13 +74,14 @@ watch([current, vertical], async ([record, portrait], _, onCleanup) => {
   <section v-else class="detail">
     <div class="actions">
       <button @click="selected = null">‹ 全部票根</button>
-      <button @click="vertical = !vertical">切换{{ vertical ? '横' : '竖' }}版</button>
-      <a v-if="personal" :href="personal" :download="selected.title + '-' + serial + '.png'">下载票根</a>
+      <button v-if="current?.letter" @click="back = !back">{{back?'翻回正面':'翻看家书'}}</button>
+      <button v-if="!back" @click="vertical = !vertical">切换{{ vertical ? '横' : '竖' }}版</button>
+      <a v-if="personal" :href="personal" :download="selected.title + '-' + serial + (back?'-家书':'') + '.png'">下载{{back?'家书':'票根'}}</a>
     </div>
     <select v-if="records.length > 1" v-model="serial" aria-label="选择领取记录">
       <option v-for="ticket in records" :key="ticket.serial" :value="ticket.serial">{{ ticket.date }} · {{ ticket.seat }} · {{ ticket.serial }}</option>
     </select>
-    <div :key="vertical" class="preview" :class="{ portrait: vertical, locked: !current }">
+    <div :key="vertical+String(back)" class="preview" :class="{ reverse:back, portrait: vertical, locked: !current }">
       <img v-if="personal" :src="personal" :alt="selected.title + '纪念票根'">
       <p v-else-if="current">{{ failed ? '票根加载失败，请重新打开' : '正在取出票根…' }}</p>
       <img v-else-if="selected.id === ergou" class="double" src="/assets/ergou/tickets.png" alt="寻找李二狗票根">
@@ -139,4 +142,7 @@ small { font: 13px system-ui; }
   .lit .art::after { display: none; }
   .art { transition: none; }
 }
+.preview.reverse{aspect-ratio:auto;max-height:58vh;overflow:auto}
+.actions{flex-wrap:wrap}
+@media(prefers-reduced-motion:no-preference){.preview.reverse img{animation:turn .45s ease-out}@keyframes turn{from{transform:perspective(700px) rotateY(78deg)}}}
 </style>

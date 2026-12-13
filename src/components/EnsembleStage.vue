@@ -111,7 +111,7 @@ function sync() {
     media.play().catch(e=>{ if (e.name!=='AbortError') blocked.value=true; }).finally(()=>attempting=false);
   }
 }
-const comments = computed(()=>props.state.chat.filter(m=>m.phase==='show' && props.now-m.at<6500).slice(-3));
+const comments = computed(()=>props.state.chat.filter(m=>m.kind!=='card' && m.phase==='show' && props.now-m.at<6500).slice(-3));
 watch([()=>props.now,()=>props.state.playing,watching],sync);
 onMounted(load);
 onBeforeUnmount(()=>{

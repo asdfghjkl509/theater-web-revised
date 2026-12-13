@@ -82,6 +82,7 @@ export class StageRoom extends DurableObject {
     super(ctx, env);
     ctx.blockConcurrencyWhile(async () => {
       this.show = new Ensemble({
+        env,
         sockets: () => ctx.getWebSockets(),
         async save(state, deadline) {
           if (!state) return ctx.storage.deleteAll();

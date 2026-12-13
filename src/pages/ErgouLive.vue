@@ -6,6 +6,7 @@ import { finaleTransitionMs, groupFrame, cues, cueAt, duration as filmDuration, 
 import { lyricAt } from '../ergouLyrics';
 import { people } from '../ergouIntro.json';
 import EnsembleStage from '../components/EnsembleStage.vue';
+import LiveGuide from '../components/LiveGuide.vue';
 import TicketPrinter from '../components/TicketPrinter.vue';
 
 const code = ref(route.value.params.code || '');
@@ -41,6 +42,8 @@ const historyBox = ref();
 const note = ref('');
 const ticket = ref();
 const panel = ref('');
+const assistant = ref();
+const speaking = ref(false);
 const volume = ref(.8);
 const commentsOn = ref(true);
 const player = ref();
@@ -77,7 +80,7 @@ const seatedTrio = computed(() => watching.value && !room.value.playing && room.
 const trio = [3,0,1];
 const localPerson = ref(null);
 function openProfile(id) {
-  if (owner.value) send('person', id);
+  if (owner.value && showing.value) send('person', id);
   else localPerson.value = id;
   dismissed.value = false;
 }
@@ -90,7 +93,7 @@ watch(seatedTrio, active => { if (!active) localPerson.value = null; });
 watch(() => room.value?.mode, () => { if (panel.value==='互动') panel.value='交流'; });
 function closePerson() {
   localPerson.value = null;
-  if (owner.value) send('person',null);
+  if (owner.value && showing.value) send('person',null);
   else dismissed.value = true;
 }
 const dimming = computed(() => now.value < room.value.ended + finaleTransitionMs);
@@ -101,7 +104,16 @@ const clock = stamp => new Date(stamp).toLocaleTimeString('zh-CN',{hour12:false}
 const duration = t => Math.floor(t/60) + ':' + String(Math.floor(t%60)).padStart(2,'0');
 let socket, session, offset=0, reconnect, toast, synced=false;
 const timer = setInterval(() => { now.value = Date.now()+offset; },100);
-const heartbeat = setInterval(() => send('sync',Date.now()),10000);
+let seq = Date.now()*1000, lastSeen;
+const pending = new Map();
+const heartbeat = setInterval(() => {
+  if (socket?.readyState !== 1) return;
+  if (Date.now()-lastSeen > 22000) socket.close();
+  else send('sync',Date.now());
+},10000);
+function frame(type,payload) {
+  return JSON.stringify({ version:1,type:type.toUpperCase(),seq:++seq,timestamp:Date.now(),payload });
+}
 function notify(text) {
   notice.value = text;
   clearTimeout(toast);
@@ -109,8 +121,10 @@ function notify(text) {
 }
 function send(action,value) {
   if (socket?.readyState !== 1) return false;
-  socket.send(JSON.stringify({action,value}));
-  return true;
+  const data = frame(action,{value});
+  if (!['sync','signal','ai','rhythm','leave','snapshot','caption'].includes(action)) pending.set(seq,data);
+  socket.send(data);
+  return seq;
 }
 function connect(action,number) {
   if (!/^\d{6}$/.test(number)) return notify('请填写六位数字房间码');
@@ -118,14 +132,34 @@ function connect(action,number) {
   localStorage.setItem('ergou-name', name.value);
   const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://')+location.host+'/ws/ergou/'+number);
   socket = ws;
-  ws.onopen = () => ws.send(JSON.stringify({action,name:name.value,token:session?.token}));
+  ws.onopen = () => {
+    lastSeen = Date.now();
+    ws.send(frame(session ? 'resume' : action,{name:name.value,token:session?.token}));
+  };
   ws.onmessage = ({data}) => {
     if (socket !== ws) return;
-    const event = JSON.parse(data);
+    lastSeen = Date.now();
+    const packet = JSON.parse(data);
+    const event = packet.payload || packet;
+    if (event.type === 'ack' || event.type === 'error') pending.delete(event.seq);
+    if (['signal','answer','error'].includes(event.type)) assistant.value?.receive(event);
+    if (event.patch) {
+      const current = room.value;
+      if (!current || current.version + 1 !== event.version) return send('snapshot');
+      const next = { ...current,...event.patch,version:event.version };
+      if (event.entry) next.chat = [...current.chat,event.entry].slice(-300);
+      if (event.member) next.members = current.members.map(m => m.id === event.member.id ? {...m,...event.member} : m);
+      if (event.type === 'caption') next.transcript = [...(current.transcript || []),event.patch.caption.text].slice(-60);
+      room.value = next;
+      if (event.type === 'poll') panel.value = '导赏';
+      if (event.type === 'card' && owner.value) notify('导赏卡已分享到剧场交流');
+      return;
+    }
     if (event.type === 'error') return notify(event.message);
     if (event.type === 'joined') {
       session = event;
-      sessionStorage.setItem('ergou-live',data);
+      sessionStorage.setItem('ergou-live',JSON.stringify(event));
+      for (const data of pending.values()) ws.send(data);
       code.value = number;
       send('sync',Date.now());
     } else if (event.type === 'clock') {
@@ -140,6 +174,7 @@ function connect(action,number) {
   };
   ws.onclose = e => {
     if (socket !== ws) return;
+    assistant.value?.stop();
     if (session && ![4404,4000,1008].includes(e.code)) {
       busy.value = true;
       reconnect = setTimeout(() => connect('join',number),1400);
@@ -161,6 +196,7 @@ function leave() {
   send('leave');
   disconnect();
   sessionStorage.removeItem('ergou-live');
+  pending.clear();
   session = null;
   room.value = null;
   ticket.value = null;
@@ -214,7 +250,7 @@ function prepare() {
 function chat() {
   if (message.value.trim() && send('chat',message.value)) message.value='';
 }
-watch(() => [panel.value,room.value?.chat.at(-1)?.id],async () => {
+watch([panel, () => room.value?.chat.at(-1)?.id],async () => {
   await nextTick();
   if (historyBox.value) historyBox.value.scrollTop = historyBox.value.scrollHeight;
 });
@@ -222,6 +258,7 @@ function issue() {
   const r = room.value;
   const date = new Date(me.value.completedAt || r.ended);
   const record = {
+    letter:assistant.value?.letter,
     name:me.value.name, seat:label.value, serial:me.value.serial || r.code+'-'+me.value.id.slice(0,6),
     date:date.toLocaleDateString('sv-SE')+' '+clock(date), code:r.code,
     time:duration(r.watched/1000), count:r.audience, note:note.value.trim(),
@@ -281,7 +318,8 @@ onBeforeUnmount(() => {
           <nav v-if="showing" class="modebar" aria-label="共赏方式">
             <button v-for="(name,key) in modes" :key="key" :aria-pressed="room.mode===key" :disabled="!owner" @click="send('mode',key)">{{name}}</button>
           </nav>
-          <EnsembleStage v-if="manifest" :set="set" ref="stage" :key="retry" :state="room" :now="now" :seat="me.seat" :manifest="manifest" :volume="volume" :comments-on="commentsOn && !track.quiet && !seatedTrio" @time="mediaTime=$event" @loaded="markLoaded" @retry="retry++">
+          <div id="stage-effects"></div>
+          <EnsembleStage v-if="manifest" :set="set" ref="stage" :key="retry" :state="room" :now="now" :seat="me.seat" :manifest="manifest" :volume="speaking || assistant?.listening ? volume*.22 : volume" :comments-on="commentsOn && !track.quiet && !seatedTrio" @time="mediaTime=$event" @loaded="markLoaded" @retry="retry++">
             <div v-if="watching" class="filmOverlay">
               <img v-if="seatedTrio" class="freeze" src="/assets/ergou/group-frame.webp" alt="《家书》合影，前排从左至右为秀儿、常卫国、李二狗">
               <div v-else-if="lyric" class="lyric">{{lyric}}</div>
@@ -291,8 +329,17 @@ onBeforeUnmount(() => {
             </div>
             <div v-if="finale || lobby" class="bill"><strong>寻找李二狗</strong><small>{{lobby?'等待开演':'谢幕 · 万家灯火'}}</small></div>
             <section v-if="person && !dismissed" class="portrait" role="dialog" :aria-label="person.name" @keydown.esc="closePerson">
-              <div><button @click="closePerson">关闭</button><h2>{{person.name}}</h2>
-              <small>{{person.tags.join(' · ')}}</small><p v-for="line in person.bio" :key="line">{{line}}</p></div>
+              <div>
+                <div class="profile-heading">
+                  <h2>{{person.name}}</h2>
+                  <button @click="assistant.talk(person.name);closePerson()">与角色对话</button>
+                  <button @click="closePerson">关闭</button>
+                </div>
+                <div class="profile-body" :key="person.name">
+                  <small>{{person.tags.join(' · ')}}</small>
+                  <p v-for="line in person.bio" :key="line">{{line}}</p>
+                </div>
+              </div>
             </section>
           </EnsembleStage>
           <div v-if="lobby" class="row bottom">
@@ -319,9 +366,10 @@ onBeforeUnmount(() => {
             <button v-if="owner" @click="send('groupFrame')" :disabled="seatedTrio">定位人物合影</button>
             <button @click="fullscreen">全屏</button>
           </div>
+          <div v-if="showing" id="stage-actions"></div>
           <div v-if="finale" class="controls">
             <div class="row"><button class="burst" @click="stage.unlock();send('applause')">献上掌声 · {{ room.members.filter(m=>m.clap).length }} 人</button>
-              <button class="burst" :disabled="dimming || me.lit" @click="send('light')">{{ dimming ? '灯光渐暗中' : me.lit ? '已点亮' : '点亮我的座位' }} · {{ room.members.filter(m=>m.lit).length }} 盏</button><button class="red" @click="issue()">领取纪念票根</button>
+              <button class="burst" :disabled="dimming || me.lit" @click="send('light')">{{ dimming ? '灯光渐暗中' : me.lit ? '已点亮' : '点亮我的座位' }} · {{ room.members.filter(m=>m.lit).length }} 盏</button><button class="red" @click="issue()">领取纪念票根</button><button v-if="me.sent" @click="assistant.read()">拆阅回信</button>
               <button v-if="owner" @click="send('replay')">重新欣赏</button></div>
             <p>如果可以给七十多年前的他们带去今天的一份记忆，你最想告诉他们什么？</p>
             <div class="row"><input v-model="note" maxlength="200" placeholder="写下感悟，随票根保存在本机"><button class="burst" :disabled="!note.trim()" @click="send('reflection',note)">分享到留言墙</button></div>
@@ -350,11 +398,13 @@ onBeforeUnmount(() => {
           <section v-if="inSeat" class="paper activity">
             <nav>
               <button :class="{active:panel==='观众'}" @click="panel='观众'">同场观众</button>
-              <button :class="{active:panel!=='观众' && panel!=='人物'}" @click="panel='交流'">{{ finale?'留言墙':'剧场交流' }}</button>
-              <button v-if="showing" :class="{active:panel==='人物'}" @click="panel='人物'">人物</button>
+              <button :class="{active:!['观众','人物','导赏'].includes(panel)}" @click="panel='交流'">{{ finale?'留言墙':'剧场交流' }}</button>
+              <button v-if="showing || finale" :class="{active:panel==='人物'}" @click="panel='人物'">人物</button>
+              <button v-if="showing || finale" :class="{active:panel==='导赏'}" @click="panel='导赏'">AI 导赏</button>
             </nav>
-            <div v-if="panel==='人物' && showing" class="castList">
-              <button v-for="(item,i) in people.items" :key="item.name" :disabled="!owner && room.person!==i" @click="owner ? send('person',i) : dismissed=false">{{item.name}}</button>
+            <LiveGuide v-if="showing || finale" v-show="panel==='导赏'" ref="assistant" :key="room.startAt" :room="room" :me="me" :send="send" :seconds="mediaTime" :now="now" @speak="speaking=$event" @notify="notify" @open="panel='导赏'"/>
+            <div v-if="panel==='人物' && (showing || finale)" class="castList">
+              <button v-for="(item,i) in people.items" :key="item.name" @click="openProfile(i)">{{item.name}}</button>
             </div>
             <template v-else-if="panel==='观众'">
         <div class="roster">
@@ -363,11 +413,19 @@ onBeforeUnmount(() => {
             <p>{{ seatNames.get(m.seat) }}</p></div>
         </div>
             </template>
-            <template v-else>
+            <template v-else-if="panel!=='导赏'">
           <button v-if="watching" :disabled="track.quiet" @click="commentsOn=!commentsOn">{{track.quiet?'静默 · 仅侧栏':commentsOn?'关闭舞台弹幕':'开启舞台弹幕'}}</button>
           <div class="messages" ref="historyBox">
             <template v-if="finale"><p v-for="m in room.members.filter(m=>m.note)" :key="m.id"><b>{{ m.name }} · 感悟</b><br>{{ m.note }}</p></template>
-            <p v-for="m in room.chat" :key="m.id"><b>{{ m.name }}</b>　<small>{{ clock(m.at) }}</small><br>{{ m.text }}</p>
+            <template v-for="m in room.chat" :key="m.id">
+              <button v-if="m.kind==='card'" class="chat-card" @click="assistant.viewCard(m)">
+                <b>主持人分享 · 导赏卡</b> <small>{{clock(m.at)}}</small>
+                <span v-if="m.question" class="card-question">问 · {{m.question}}</span>
+                <span>{{m.text}}</span>
+                查看全文 ›
+              </button>
+              <p v-else><b>{{ m.name }}</b>　<small>{{ clock(m.at) }}</small><br>{{ m.text }}</p>
+            </template>
           </div>
           <form class="row" @submit.prevent="chat"><input v-model="message" placeholder="说点什么…" maxlength="160"><button class="red send" :disabled="!message.trim()">发送</button></form>
             </template>

@@ -1,15 +1,25 @@
 <script setup>
 import { ref, watch, onMounted } from 'vue';
-import { makeTicket } from '../ergouTicket';
+import { makeTicket, makeLetter } from '../ergouTicket';
 const props = defineProps(['record']);
 const emit = defineEmits(['close']);
 const dialog = ref();
 const vertical = ref(matchMedia('(max-width: 700px)').matches);
 const image = ref('');
+const back = ref(false);
+const reverse = ref('');
+function flip() {
+  if (!reverse.value) {
+    reverse.value = makeLetter(props.record);
+  }
+  back.value = !back.value;
+  dialog.value.querySelector('img').animate([{rotate:'y 88deg'},{rotate:'y 0deg'}],{duration:matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 420});
+}
 const phase = ref('loading');
 const drag = ref(0);
 let start;
 async function print() {
+  back.value = false;
   phase.value = 'loading';
   drag.value = 0;
   try {
@@ -39,7 +49,7 @@ onMounted(() => { dialog.value.showModal(); print(); });
     <h2>山河有声 · 纪念票</h2>
     <div class="slot"></div>
     <div class="output" :class="phase">
-      <img v-if="phase!=='loading' && phase!=='error'" :src="image" draggable="false" alt="个人纪念票根" :style="{translate:'0 '+drag+'px'}"
+      <img v-if="phase!=='loading' && phase!=='error'" :src="back ? reverse : image" draggable="false" alt="个人纪念票根" :style="{translate:'0 '+drag+'px'}"
         @animationend="phase==='feeding' && (phase='ready')" @pointerdown="begin" @pointermove="pull" @pointerup="finish" @pointercancel="start=undefined;drag=0">
     </div>
     <p>{{ record.name }} · {{ record.seat }} · 共赏 {{ record.count }} 人 · {{ record.time }}</p>
@@ -47,7 +57,8 @@ onMounted(() => { dialog.value.showModal(); print(); });
     <div class="row">
       <button v-if="phase==='error'" @click="print">重新打印</button>
       <button v-else-if="phase!=='taken'" :disabled="phase!=='ready'" @click="phase='taken'">{{ phase==='ready'?'向下抽取票根':'正在打印…' }}</button>
-      <a v-else :href="image" :download="'寻找李二狗-'+record.serial+'.png'">下载票根</a>
+      <a v-else :href="back ? reverse : image" :download="'寻找李二狗-'+record.serial+(back?'-家书':'')+'.png'">下载{{back?'家书':'票根'}}</a>
+      <button v-if="record.letter && phase==='taken'" @click="flip">{{back?'翻回正面':'翻看家书'}}</button>
       <button :disabled="phase==='feeding'||phase==='loading'" @click="vertical=!vertical">{{ vertical?'横版':'竖版' }}</button>
       <button @click="dialog.close()">合上</button>
     </div>
