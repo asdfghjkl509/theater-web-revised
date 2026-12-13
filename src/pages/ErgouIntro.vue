@@ -115,6 +115,7 @@ function ripple(event) {
     .finished.then(() => wave.remove());
 }
 function open(index) {
+  if (index === 4) return go('/finding-li-ergou/live');
   page.value = index;
   changeTab(0);
   if (index === 3) turn(1); // Start on the first playable recording.
@@ -127,14 +128,7 @@ function start(i) {
 }
 
 // Shared cut lines on each original portrait sheet, in a 740-unit coordinate space.
-const edges = [
-  [[[0,0],[0,360]],[[143,0],[143,360]],[[279,0],[279,360]],
-    [[460,0],[460,95],[434,155],[434,360]],[[551,0],[546,77],[559,121],[556,360]],[[740,0],[740,360]]],
-  [[[0,0],[0,352]],[[145,0],[141,88],[128,122],[128,352]],
-    [[252,0],[252,120],[250,142],[262,174],[251,195],[251,233],[251,352]],
-    [[404,0],[402,89],[380,131],[383,352]],[[520,0],[520,352]],
-    [[653,0],[652,107],[623,159],[623,352]],[[740,0],[740,352]]],
-];
+import { edges } from '../ergouCast';
 const portraits = people.items.map((_, i) => {
   const sheet = i < 5 ? 0 : 1;
   const j = sheet ? i - 5 : i;
@@ -157,7 +151,7 @@ const portraits = people.items.map((_, i) => {
       <a class="brand" href="#/" @click.prevent="go('/')">山河有声</a>
       <nav aria-label="导赏导航">
         <span>首页</span>
-        <button v-for="([name], i) in modules" :key="name" :disabled="i===4" @click="open(i)">{{ name }}</button>
+        <button v-for="([name], i) in modules" :key="name" @click="open(i)">{{ name }}</button>
       </nav>
       <button class="back" @click="go('/')">← 返回剧场</button>
     </header>
@@ -169,7 +163,7 @@ const portraits = people.items.map((_, i) => {
         <p>{{ synopsis[0] }} <button class="more" @click="open(-1)">展开简介 ﹀</button></p>
         <div class="actions">
           <button class="primary" @click="start(0)">开启回忆之旅 <span aria-hidden="true">→</span></button>
-          <button disabled title="暂未接入">进入多人共赏剧场</button>
+          <button @click="open(4)">进入多人共赏剧场</button>
         </div>
       </div>
     </div>
@@ -293,4 +287,3 @@ const portraits = people.items.map((_, i) => {
 </template>
 
 <style scoped src="./ergou-intro.css"></style>
-

@@ -8,7 +8,7 @@
 }
 header,nav,.actions,.bar {display:flex;align-items:center;justify-content:space-between}
 header {padding:0 4%;height:clamp(64px,4.8vw,94px);border-bottom:1px solid var(--line)}
-.brand {font-size:1.55em;font-weight:bold;letter-spacing:.1em}
+
 nav {gap:3.3vw}
 nav span,.more {color:var(--gold);border-bottom:1px solid}
 button:disabled {color:#b79a7c}
@@ -348,4 +348,3 @@ h3,h4 {margin:.45em 0;font-size:1.32em}
   .tabs {margin-bottom:7px}
   .cast {width:27svh;aspect-ratio:1 / .93}
 }
-

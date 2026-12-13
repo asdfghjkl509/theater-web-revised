@@ -17,6 +17,7 @@ function parse(hash) {
 
   if (seg.length === 0) return { name: 'home', path, params: {} };
   if (['/experiences', '/venues', '/music', '/about'].includes(path)) return { name: 'home', path, params: {} };
+  if (seg[0] === 'finding-li-ergou' && seg[1] === 'live') return { name: 'live', path, params: { code: seg[2] } };
   if (seg[0] === 'finding-li-ergou' && seg.length === 2 && /^[1-8]$/.test(seg[1])) {
     return { name: 'ergou', path, params: { chapter: Number(seg[1]) - 1 } };
   }

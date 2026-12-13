@@ -375,7 +375,7 @@ onUnmounted(() => {
                 <div class="ergou-actions">
                   <button type="button" class="ergou-primary" @click="memoir.showModal()"><span>翻看回忆录</span><i aria-hidden="true">→</i></button>
                   <button v-if="letter" type="button" @click="saveLetter">保存回信</button>
-                  <button type="button" @click="go('/watch')">多人实时音乐共赏</button>
+                  <button type="button" @click="go('/finding-li-ergou/live')">多人实时音乐共赏</button>
                   <button type="button" @click="restart">从头翻阅</button>
                   <a href="#/" @click.prevent="go('/')">返回剧场</a>
                 </div>

@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
+import { Ensemble } from './ergouRoom.js';
 import catalog from '../backend/catalog.json';
 import recommendations from '../backend/recommendations.json';
 import shop from '../src/chapters-shop.json';
@@ -40,6 +41,11 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname;
     if (path === '/api/catalog' && request.method === 'GET') return reply([...works.values()]);
+    const stage = path.match(/^\/ws\/ergou\/(\d{6})$/);
+    if (stage && request.headers.get('Upgrade')?.toLowerCase() === 'websocket') {
+      if (request.headers.get('Origin') !== url.origin) return error('无效来源', 403);
+      return env.ENSEMBLES.getByName(stage[1]).fetch(request);
+    }
     if (path.startsWith('/ws/')) {
       const code = path.match(/^\/ws\/rooms\/([0-9A-F]{6})$/)?.[1];
       if (!code || request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return error('无效连接', 400);
@@ -70,6 +76,34 @@ export default {
     return error('接口不存在', 404);
   },
 };
+
+export class StageRoom extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    ctx.blockConcurrencyWhile(async () => {
+      this.show = new Ensemble({
+        sockets: () => ctx.getWebSockets(),
+        async save(state, deadline) {
+          if (!state) return ctx.storage.deleteAll();
+          await ctx.storage.put('show', state);
+          if (Number.isFinite(deadline)) await ctx.storage.setAlarm(deadline);
+          else await ctx.storage.deleteAlarm();
+        },
+      }, await ctx.storage.get('show'));
+    });
+  }
+  fetch(request) {
+    if (this.ctx.getWebSockets().length >= 48) return error('房间已满', 409);
+    const [client, server] = Object.values(new WebSocketPair());
+    this.ctx.acceptWebSocket(server);
+    server.serializeAttachment({ code: new URL(request.url).pathname.split('/').pop() });
+    return new Response(null, { status: 101, webSocket: client });
+  }
+  webSocketMessage(ws, raw) { return this.show.message(ws, raw); }
+  webSocketClose(ws) { return this.show.close(ws); }
+  webSocketError(ws) { return this.show.close(ws); }
+  alarm() { return this.show.tick(); }
+}
 
 export class Room extends DurableObject {
   constructor(ctx, env) {

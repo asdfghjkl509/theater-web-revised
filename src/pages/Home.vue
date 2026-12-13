@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue';
+import MusicLibrary from '../components/MusicLibrary.vue';
 import { backTo, go, route } from '../router';
 
 const shows = [
@@ -214,7 +215,7 @@ watch(selected, revealSelected, { flush: 'post' });
       >{{ item.title }}</button>
     </div>
 
-    <dialog ref="dialog" class="selection" aria-labelledby="selection-title" @click.self="closePanel" @cancel.prevent="closePanel">
+    <dialog ref="dialog" class="selection" :class="{ 'music-selection': route.path==='/music' }" aria-labelledby="selection-title" @click.self="closePanel" @cancel.prevent="closePanel">
       <div class="selection-content">
         <button type="button" class="nav-button close-dialog" autofocus @click="closePanel">返回</button>
         <h2 id="selection-title">{{ panel }}</h2>
@@ -227,7 +228,7 @@ watch(selected, revealSelected, { flush: 'post' });
           <button class="nav-button" type="button" @click="go('/shop/admission')">小剧场 <span>《辛吉路的画材店》</span></button>
           <button class="nav-button" type="button" @click="go('/watch')">多人实时 AI 导赏 <span>创建或加入共赏房间</span></button>
         </div>
-        <p v-else-if="route.path === '/music'">音乐作品库筹备中。</p>
+        <MusicLibrary v-else-if="route.path === '/music'" :shows="shows" :poster-for="posterFor" />
         <p v-else>山河有声提供剧目导赏、虚拟剧场选座和实时共赏体验。</p>
       </div>
     </dialog>

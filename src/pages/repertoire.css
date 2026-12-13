@@ -302,6 +302,13 @@
   backdrop-filter: blur(17px);
   box-shadow: 0 24px 80px #31101375;
 }
+.selection.music-selection {
+  width: min(900px, calc(100% - 28px));
+  max-height: 94svh;
+  color-scheme: light;
+  background: linear-gradient(#fff6e5db,#ffefd7d9), url('/assets/ergou/paper-fibers.webp') center/cover;
+}
+.music-selection h2 { font-family: var(--font-display); letter-spacing: .06em; }
 .selection::backdrop { background: #270c1285; backdrop-filter: blur(7px); }
 .selection-content { position: relative; padding: clamp(19px, 4vw, 40px); }
 .selection h2 { font-size: clamp(20px, 4vw, 34px); font-weight: 750; margin: 0 64px 18px 0; }

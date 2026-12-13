@@ -13,6 +13,7 @@
   },
   "durable_objects": {
     "bindings": [
+      { "name": "ENSEMBLES", "class_name": "StageRoom" },
       {
         "name": "ROOMS",
         "class_name": "Room"
@@ -30,7 +31,8 @@
         "Room",
         "ModelGate"
       ]
-    }
+    },
+    { "tag": "v2", "new_sqlite_classes": ["StageRoom"] }
   ],
   "routes": [
     {

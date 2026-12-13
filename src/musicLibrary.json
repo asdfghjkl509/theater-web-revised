@@ -1,0 +1,138 @@
+{
+  "finding-li-ergou": [
+    {
+      "title": "军号",
+      "url": "/assets/ergou/music/bugle.mp3",
+      "seconds": 303
+    },
+    {
+      "title": "硝烟",
+      "url": "/assets/ergou/music/smoke.mp3",
+      "seconds": 174
+    },
+    {
+      "title": "我有一把枪",
+      "url": "/assets/ergou/music/rifle.mp3",
+      "seconds": 194
+    },
+    {
+      "title": "暴雨将至",
+      "url": "/assets/ergou/music/storm.mp3",
+      "seconds": 193
+    },
+    {
+      "title": "黑雪",
+      "url": "/assets/ergou/music/black-snow.mp3",
+      "seconds": 222
+    },
+    {
+      "title": "思密达",
+      "url": "/assets/ergou/music/seumnida.mp3",
+      "seconds": 229
+    },
+    {
+      "title": "较量",
+      "url": "/assets/ergou/music/contest.mp3",
+      "seconds": 269
+    },
+    {
+      "title": "家书",
+      "url": "/assets/ergou/music/letters-home.mp3",
+      "seconds": 348
+    },
+    {
+      "title": "寻找李二狗",
+      "url": "/assets/ergou/music/finding-li-ergou.mp3",
+      "seconds": 184
+    },
+    {
+      "title": "奔涌",
+      "url": "/assets/ergou/music/river.mp3",
+      "seconds": 290
+    },
+    {
+      "title": "伏冰卧雪",
+      "url": "/assets/ergou/music/ice-snow.mp3",
+      "seconds": 584
+    },
+    {
+      "title": "长眠",
+      "url": "/assets/ergou/music/rest.mp3",
+      "seconds": 158
+    },
+    {
+      "title": "阻击战",
+      "url": "/assets/ergou/music/battle.mp3",
+      "seconds": 312
+    },
+    {
+      "title": "我曾读不懂的那首诗（再现）",
+      "url": "/assets/ergou/music/poem-reprise.mp3",
+      "seconds": 213
+    }
+  ],
+  "art-supply-shop": [
+    {
+      "title": "光明就在心中",
+      "url": "/assets/music/art-supply-shop/光明就在心中.mp3",
+      "seconds": 205
+    },
+    {
+      "title": "发光吧（Special version）",
+      "url": "/assets/music/art-supply-shop/发光吧（Special version）.mp3",
+      "seconds": 213
+    },
+    {
+      "title": "纳斯帕战神",
+      "url": "/assets/music/art-supply-shop/纳斯帕战神.mp3",
+      "seconds": 257
+    },
+    {
+      "title": "颜色（粤语版）",
+      "url": "/assets/music/art-supply-shop/颜色（粤语版）.mp3",
+      "seconds": 181
+    }
+  ],
+  "dazhuangwang": [
+    {
+      "title": "M01 申冤",
+      "url": "/assets/music/dazhuangwang/M01 申冤.mp3",
+      "seconds": 969
+    },
+    {
+      "title": "M03 報應",
+      "url": "/assets/music/dazhuangwang/M03 報應.mp3",
+      "seconds": 418
+    },
+    {
+      "title": "M04 細雪",
+      "url": "/assets/music/dazhuangwang/M04 細雪.mp3",
+      "seconds": 132
+    },
+    {
+      "title": "M06 懸崖",
+      "url": "/assets/music/dazhuangwang/M06 懸崖.mp3",
+      "seconds": 202
+    },
+    {
+      "title": "M09 一念一宇宙",
+      "url": "/assets/music/dazhuangwang/M09 一念一宇宙.mp3",
+      "seconds": 129
+    },
+    {
+      "title": "M10 翻案",
+      "url": "/assets/music/dazhuangwang/M10 翻案.mp3",
+      "seconds": 844
+    },
+    {
+      "title": "M17 道德經",
+      "url": "/assets/music/dazhuangwang/M17 道德經.mp3",
+      "seconds": 201
+    },
+    {
+      "title": "M19 傾聽",
+      "url": "/assets/music/dazhuangwang/M19 傾聽.mp3",
+      "seconds": 238
+    }
+  ]
+}

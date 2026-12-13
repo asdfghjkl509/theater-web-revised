@@ -8,9 +8,12 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 
-export async function createTheater(host, ui, { watchRoom = false, manifest, signal, preload = false } = {}) {
+export async function createTheater(host, ui, { stageBuilder, watchRoom = false, manifest, signal, preload = false } = {}) {
  const renderer=new T.WebGLRenderer({antialias:true});
- renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.toneMapping=T.ACESFilmicToneMapping;
+ const gl = renderer.getContext();
+ const info = stageBuilder && gl.getExtension('WEBGL_debug_renderer_info');
+ const software = info && /swiftshader|llvmpipe/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
+ renderer.setPixelRatio(software ? .75 : Math.min(devicePixelRatio,1.5));renderer.toneMapping=T.ACESFilmicToneMapping;
  host.appendChild(renderer.domElement);
  const scene=new T.Scene();scene.background=new T.Color(0x050505);
  const camera=new T.PerspectiveCamera(55,1,.1,200), controls=new OrbitControls(camera,renderer.domElement);
@@ -64,7 +67,7 @@ export async function createTheater(host, ui, { watchRoom = false, manifest, sig
   try {
    return await Promise.allSettled([
     loadScene('/assets/Theater_Web.glb',track(0,80)),
-    loadScene('/assets/Dazhuangwang_Warm.glb',track(1,15)),
+    stageBuilder ? null : loadScene('/assets/Dazhuangwang_Warm.glb',track(1,15)),
     manifest ?? readJson('/assets/seat_manifest.json'),
     readJson('/assets/gpu_instance_map.json'),
    ]);
@@ -79,15 +82,15 @@ export async function createTheater(host, ui, { watchRoom = false, manifest, sig
  });
  model=hall;closeStageTop(model);const entrances=buildAuditoriumEntrances(model);recessMainHall(model);
  // Align the baked warm-white set to the existing stage deck and proscenium.
- set.position.set(0,2.295-MAIN_HALL_DROP,-18.1);
- set.scale.setScalar(1.08);
+ if(set) set.position.set(0,2.295-MAIN_HALL_DROP,-18.1);
+ set?.scale.setScalar(1.08);
  const setMaterials=new Set();
- set.traverse(object=>{
+ set?.traverse(object=>{
   if(!object.isMesh)return;
   object.material.toneMapped=false;
   setMaterials.add(object.material);
  });
- const updateStageSnow=createStageSnow(set,scene);
+ const updateStageSnow=set && createStageSnow(set,scene);
  for(const n of ['01_EXTERIOR','02_ROOF','03_ENTRANCE','04_FOYER']){const o=model.getObjectByName(n);if(o)o.visible=false}
  model.traverse(o=>{if(o.isLight)o.visible=false});
  const nodes=new Set();
@@ -98,6 +101,8 @@ export async function createTheater(host, ui, { watchRoom = false, manifest, sig
  }));
  seats=seatManifest.seats.map(s=>{const seat=describeSeat(s);return {...seat,position:seatPosition(s.blender_matrix,seat.level)}});
  const byId=new Map(seats.map(s=>[s.id,s]));
+ const show = await stageBuilder?.(scene,camera,byId);
+ signal?.throwIfAborted();
  model.traverse(o=>{if(o.isInstancedMesh){let parent=o;while(parent){if(nodes.has(parent.name)){o.userData.mapNode=parent.name;pickables.push(o);break}parent=parent.parent}}});
  
  function pick(e){const rect=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1);ray.setFromCamera(pointer,camera);const hit=ray.intersectObjects(pickables,false)[0];return hit?byId.get(map.get(hit.object.userData.mapNode+':'+hit.instanceId)):null}
@@ -170,14 +175,17 @@ export async function createTheater(host, ui, { watchRoom = false, manifest, sig
  } else if (!preload) setState('SEAT_SELECTION');
  ui.progress=100;
  let last=performance.now()/1000; // THREE.Clock 自 0.186 起弃用，自己算 delta
- function animate(){if(disposed)return;frame=requestAnimationFrame(animate);const now=performance.now()/1000;const dt=now-last;last=now;elapsed+=dt;
+ function animate(){if(disposed)return;frame=requestAnimationFrame(animate);const now=performance.now()/1000;const dt=now-last;
+ if(stageBuilder && ui.hidden) { last=now; return; }
+ if(stageBuilder && dt < (software ? .12 : 1/45))return;
+ last=now;elapsed+=dt;
  if(ui.state==='BLACK_SCREEN'&&elapsed>(ui.reduced?.05:.8))setState('LIGHT_REVEAL');
  if(ui.state==='LIGHT_REVEAL'&&elapsed>(ui.reduced?.1:5))setState('SEAT_SELECTION');
  let reveal=ui.state==='BLACK_SCREEN'?0:ui.state==='LIGHT_REVEAL'?elapsed/5:1;
  if(ui.reduced&&ui.state==='LIGHT_REVEAL')reveal=1;
  for(const material of setMaterials)material.color.setScalar(Math.min(1,reveal));
  const seated=['CAMERA_TRANSITION','STAGE_VIEW','MODULE_READY'].includes(ui.state);
- const houseTarget=watchRoom?.42:seated?.015:1;
+ const houseTarget=show ? show.update() : watchRoom?.42:seated?.015:1;
  houseLevel=ui.reduced?houseTarget:T.MathUtils.damp(houseLevel,houseTarget,4,dt);
  lights.forEach((l,i)=>l.intensity=35*Math.max(0,Math.min(1,(reveal*1.6-i*.18)))*houseLevel);ambient.intensity=reveal*.35*houseLevel;scene.environmentIntensity=reveal*.4*houseLevel;
  if(ui.state==='CAMERA_TRANSITION'){const t=Math.min(1,elapsed/transition.duration),ease=t*t*(3-2*t);entrances.setSeatDoor(transition.seat.level,transition.seat.position.x,ease);camera.position.copy(transition.curve.getPoint(ease));controls.target.copy(transition.look).lerp(stage,ease);camera.lookAt(controls.target);if(t===1)setState('STAGE_VIEW')}
@@ -185,11 +193,7 @@ export async function createTheater(host, ui, { watchRoom = false, manifest, sig
  updateStageSnow?.(dt,canLook(),ui.reduced);
  if(!['MAP','MAP_LOADING','LOADING','SEAT_SELECTION'].includes(ui.state))renderer.render(scene,camera);
  }animate();
- return {select,chooseWatchSeat,seats,skip,reset,replay,lookAtStage,dispose,quality:()=>renderer.setPixelRatio(ui.lowQuality?1:Math.min(devicePixelRatio,1.5))};
+ return {show,select,chooseWatchSeat,seats,skip,reset,replay,lookAtStage,dispose,quality:()=>renderer.setPixelRatio(ui.lowQuality?1:Math.min(devicePixelRatio,1.5))};
  }catch(error){dispose();throw error}
 }
 function seatLabel(id,i){const main=id.match(/Row_(\d+)_Seat_(-?\d+)_(\d+)/);if(main)return `主层${main[2]==='-1'?'左':'右'}区 · ${Number(main[1])} 排 · ${Number(main[3])+1} 座`;return `${id.includes('Box')?'包厢':'楼座'} · ${id.replace(/^SEAT_/, '').replaceAll('_',' ')}`}
-
-
-
-

@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite';
+import { installRooms } from './tools/ergouDev.js';
 import vue from '@vitejs/plugin-vue';
 
 const proxy = {
@@ -12,13 +13,13 @@ const proxy = {
       });
     },
   },
-  '/ws': { target: 'ws://127.0.0.1:8010', ws: true },
+  '/ws/rooms': { target: 'ws://127.0.0.1:8010', ws: true },
 };
 
 export default defineConfig({
   server: { proxy },
   preview: { proxy },
-  plugins: [vue()],
+  plugins: [vue(), { name: 'ergou-rooms', configureServer: installRooms, configurePreviewServer: installRooms }],
   optimizeDeps: {
     // three 必须排除预打包：DRACOLoader 用 `new URL('../libs/draco/…', import.meta.url)`
     // 定位解码器，一旦被预打包进 node_modules/.vite/deps/，这个相对路径就会解析到

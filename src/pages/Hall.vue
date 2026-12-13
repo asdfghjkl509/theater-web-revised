@@ -326,6 +326,7 @@ function toggleSettings() {
     </div>
     <nav v-if="ui.state === 'MODULE_READY' && !guideOpen && !panel" ref="moduleButtons" class="hall-modules"
       aria-label="落座功能" :data-reduced="ui.reduced">
+      <button class="stage-button" type="button" @click="go('/finding-li-ergou/live')">寻找李二狗 · 多人共赏</button>
       <button ref="guideTrigger" class="stage-button" type="button" @click="openGuide">故事梗概</button>
       <button class="stage-button" type="button" @click="panel = '多人实时 AI 导赏'">多人实时 AI 导赏</button>
       <button class="stage-button" type="button" @click="openModule('一起听')">一起听</button>
@@ -792,4 +793,3 @@ article {
   .picker :deep(.head) { transform: none; }
 }
 </style>
-
