@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue';
 import MusicLibrary from '../components/MusicLibrary.vue';
+import TicketWallet from '../components/TicketWallet.vue';
 import { backTo, go, route } from '../router';
 
 const shows = [
@@ -22,8 +23,14 @@ const shows = [
   },
   {
     id: 'metamorphosis', title: '蝶变', genre: '音乐剧',
-    subtitle: '以舞台语言呈现蜕变',
+    subtitle: '长夜终会过去，黎明将被唤起',
     introduction: '以「蝶变」为线索，从人物、舞台色彩与表演节奏中观察变化如何在舞台上发生。',
+  },
+  {
+    id: 'peoples-glory', title: '人民的光荣', genre: '音乐剧',
+    poster: '/assets/repertoire/peoples-glory.jpg',
+    subtitle: '致敬每一个在长征路上的你',
+    introduction: '从海报上翻越群山的队伍出发，听一听独唱与合唱如何交织，感受长征路上每一个人的脚步。',
   },
   {
     id: 'art-supply-shop', title: '辛吉路的画材店', genre: '音乐剧',
@@ -37,7 +44,7 @@ const shows = [
   },
 ];
 
-const panelTitles = { '/venues': '戏剧舞台', '/music': '音乐声场', '/about': '关于我们' };
+const panelTitles = { '/venues': '戏剧舞台', '/music': '音乐声场', '/tickets': '我的票夹', '/about': '关于我们' };
 const selected = ref(Math.max(0, shows.findIndex(item => item.id === history.state?.showId)));
 const direction = ref(1);
 const show = computed(() => shows[selected.value]);
@@ -51,7 +58,9 @@ let touchStart;
 
 function slotFor(index) {
   const offset = (index - selected.value + shows.length) % shows.length;
-  return ({ 0: 'center', 1: 'right', 2: 'far-right', 4: 'far-left', 5: 'left' })[offset] ?? 'back';
+  if (offset === shows.length - 1) return 'left';
+  if (offset === shows.length - 2) return 'far-left';
+  return ['center', 'right', 'far-right'][offset] ?? 'back';
 }
 
 function select(index) {
@@ -134,6 +143,7 @@ watch(selected, revealSelected, { flush: 'post' });
       <nav class="glass" aria-label="主导航">
         <button class="nav-button" type="button" @click="go('/venues')">戏剧舞台</button>
         <button class="nav-button" type="button" @click="go('/music')">音乐声场</button>
+        <button class="nav-button wallet-link" type="button" @click="go('/tickets')">票夹</button>
         <button class="nav-button" type="button" @click="go('/about')">关于我们</button>
       </nav>
     </header>
@@ -215,12 +225,12 @@ watch(selected, revealSelected, { flush: 'post' });
       >{{ item.title }}</button>
     </div>
 
-    <dialog ref="dialog" class="selection" :class="{ 'music-selection': route.path==='/music' }" aria-labelledby="selection-title" @click.self="closePanel" @cancel.prevent="closePanel">
+    <dialog ref="dialog" class="selection" :class="{ 'music-selection': ['/music', '/tickets'].includes(route.path) }" aria-labelledby="selection-title" @click.self="closePanel" @cancel.prevent="closePanel">
       <div class="selection-content">
         <button type="button" class="nav-button close-dialog" autofocus @click="closePanel">返回</button>
         <h2 id="selection-title">{{ panel }}</h2>
         <div v-if="guide" class="guide">
-          <img :src="posterFor(guide)" :alt="guide.title + '海报'" />
+          <div :class="{ 'glory-frame': guide.id === 'peoples-glory' }"><img :src="posterFor(guide)" :alt="guide.title + '海报'" /></div>
           <div><p>{{ guide.genre }} · {{ guide.subtitle }}</p><p>{{ guide.introduction }}</p></div>
         </div>
         <div v-else-if="route.path === '/venues'" class="venues">
@@ -228,6 +238,7 @@ watch(selected, revealSelected, { flush: 'post' });
           <button class="nav-button" type="button" @click="go('/shop/admission')">小剧场 <span>《辛吉路的画材店》</span></button>
           <button class="nav-button" type="button" @click="go('/watch')">多人实时 AI 导赏 <span>创建或加入共赏房间</span></button>
         </div>
+        <TicketWallet v-else-if="route.path === '/tickets'" :shows="shows" />
         <MusicLibrary v-else-if="route.path === '/music'" :shows="shows" :poster-for="posterFor" />
         <p v-else>山河有声提供剧目导赏、虚拟剧场选座和实时共赏体验。</p>
       </div>

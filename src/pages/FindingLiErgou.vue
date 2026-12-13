@@ -8,6 +8,7 @@ import GuideAudio from '../components/GuideAudio.vue';
 import { beats, chapters, clues, letters, people, sceneUrl, soundtrack } from '../ergouGuide';
 import './finding-li-ergou.css';
 import './ergou-book.css';
+import './ergou-mobile.css';
 
 const mediaMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const motion = ref(!mediaMotion.matches);
@@ -71,7 +72,7 @@ function focusHeading() {
 }
 function showStage() {
   const top = book.value.getBoundingClientRect().top;
-  if (top < -60) window.scrollTo({ top: window.scrollY + top - 12, behavior: motion.value ? 'smooth' : 'instant' });
+  if (top < 0) window.scrollTo({ top: window.scrollY + top, behavior: 'instant' });
 }
 
 function resetBeat() {
@@ -344,9 +345,9 @@ onUnmounted(() => {
     </header>
     <nav class="ergou-chapters" aria-label="回忆录章节">
       <button v-for="(item, index) in chapters" :key="item.title" type="button"
-        :aria-current="!finished && index === chapterIndex ? 'step' : undefined" :aria-label="item.title"
+        :aria-current="!finished && index === chapterIndex ? 'step' : undefined" :aria-label="'第' + item.numeral + '章 ' + item.title"
         :disabled="locked" :data-seen="completed.includes(index)" @click="openChapter(index)">
-        <span>第{{ item.numeral }}章</span>{{ item.title }}
+        <span><b>第</b>{{ item.numeral }}<b>章</b></span>{{ item.title }}
       </button>
     </nav>
 

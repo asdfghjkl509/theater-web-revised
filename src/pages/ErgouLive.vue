@@ -226,7 +226,10 @@ function issue() {
     date:date.toLocaleDateString('sv-SE')+' '+clock(date), code:r.code,
     time:duration(r.watched/1000), count:r.audience, note:note.value.trim(),
   };
-  try { localStorage.setItem('ergou-ticket-'+record.serial,JSON.stringify(record)); }
+  try {
+    localStorage.setItem('ergou-ticket-'+record.serial, JSON.stringify(record));
+    notify('《寻找李二狗》票根已点亮，可在首页票夹查看');
+  }
   catch { notify('本机存储已满，请下载票根'); }
   ticket.value = record;
 }

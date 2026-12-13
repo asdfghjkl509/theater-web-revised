@@ -4,7 +4,7 @@ import { makeTicket } from '../ergouTicket';
 const props = defineProps(['record']);
 const emit = defineEmits(['close']);
 const dialog = ref();
-const vertical = ref(false);
+const vertical = ref(matchMedia('(max-width: 700px)').matches);
 const image = ref('');
 const phase = ref('loading');
 const drag = ref(0);

@@ -1,0 +1,163 @@
+/* Let the document grow when larger type or a short viewport needs more room. */
+@media (orientation: portrait), (max-width: 760px), (max-height: 540px) and (pointer: coarse) {
+  .ergou.theater {
+    height: auto;
+    min-height: 100svh;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr auto;
+  }
+  .ergou.theater .ergou-header { flex-wrap: wrap; gap: 6px; padding: 5px 10px; }
+  .theater .ergou-brand { font-size: 15px; white-space: nowrap; }
+  .theater .ergou-work-title { white-space: nowrap; }
+  .theater .ergou-top-actions { margin-left: auto; }
+  .theater .ergou-top-actions span { margin-left: .3em; }
+  .theater .ergou-chapters { gap: 2px; }
+  .theater .ergou-chapters button span { letter-spacing: 0; }
+  .theater .ergou-chapters button b { font-weight: inherit; }
+  .theater .memoir-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-bottom: max(6px, env(safe-area-inset-bottom));
+  }
+  .theater .memoir-controls .ergou-chapter-audio { min-width: 0; gap: 6px; grid-area: 1/1/2/3; }
+  .theater .memoir-controls > button:last-child { grid-column: 2; }
+  .theater .memoir-controls .guide-audio { min-width: 0; }
+  .theater .memoir-controls .ergou-track-list button { min-height: 28px; }
+  .theater .ergou-feature { min-height: auto; display: grid; grid-template-columns: minmax(0, 1fr); }
+  .ergou.theater .ergou-book[data-journal] {
+    display: grid;
+    overflow-anchor: none;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr auto auto;
+    gap: 9px;
+    height: auto;
+    min-height: 0;
+    padding: 12px 0;
+    background: linear-gradient(#170c08f5, #170c0899 40%, #170c08e8), var(--stage-art) center/cover;
+  }
+  .ergou.theater .ergou-book[data-journal] :is(.ergou-page, .ergou-beat) { display: contents; }
+  .ergou.theater .ergou-book[data-journal] > .ergou-stage-frame {
+    position: relative;
+    grid-area: 3/1;
+    height: auto;
+    min-height: clamp(260px, 78vw, 430px);
+  }
+  .ergou.theater[data-beat] .ergou-book[data-journal] .ergou-page :is(.ergou-page-heading, .ergou-beat > *, .ergou-page-foot) {
+    position: static;
+    inset: auto;
+    width: auto;
+    max-width: 92%;
+    min-width: 0;
+    margin: 0 4%;
+    translate: none;
+    transform: none;
+    justify-self: center;
+    grid-area: 4/1;
+  }
+  .ergou.theater[data-beat] .ergou-book[data-journal] .ergou-page .ergou-page-heading {
+    grid-row: 1;
+    justify-self: start;
+    flex-wrap: wrap;
+    gap: 5px 10px;
+  }
+  .theater .ergou-kicker { white-space: nowrap; letter-spacing: 0; }
+  .ergou.theater[data-beat] .ergou-book[data-journal] .ergou-page .ergou-dialogue {
+    grid-row: 2;
+    justify-self: stretch;
+    font-size: 16px;
+    line-height: 1.55;
+  }
+  .ergou.theater[data-beat] .ergou-book[data-journal] .ergou-page .ergou-page-foot { grid-row: 5; }
+  .theater .ergou-book .ergou-page .ergou-primary { white-space: normal; min-height: 42px; }
+  .theater .ergou-page .ergou-instruction { text-align: center; }
+  .theater .ergou-stage .ergou-mail-layout { inset: 8% 5% 10%; grid-template-rows: 53% 41%; gap: 6% 2%; }
+  .theater .ergou-stage .ergou-recipient > img:first-child { max-height: 35cqh; }
+  .theater .ergou-split { --edge: clamp(30px, var(--split), 100% - 30px); }
+  .theater .memoir-leaf[data-scene=suspect]::after { display: none; }
+  .ergou.theater .memoir-leaf .ergou-stage .ergou-archive {
+    inset: 0;
+    height: 100%;
+    grid-template-rows: auto 1fr;
+    padding: 12px 4%;
+  }
+  .theater .ergou-archive .ergou-archive-note p { font-size: 14px; }
+  .theater .ergou-stage .ergou-archive button img { max-height: 150px; min-height: 0; }
+  .theater .ergou-archive button span { max-width: 100%; }
+  .theater .ergou-late::after { display: none; }
+  .ergou.theater .ergou-book[data-journal=true] > .ergou-stage-frame { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
+
+  /* Give captions, input controls and changing feedback their own rows. */
+  .ergou.theater .ergou-late, .theater .ergou-late > div:not(.journal-art) {
+    position: relative;
+    inset: auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    gap: 12px;
+    height: auto;
+    min-height: 0;
+  }
+  .ergou.theater .ergou-late > div:not(.journal-art) {
+    padding: 8px 4%;
+  }
+  .ergou.theater .ergou-late :is(.late-perspectives, .late-close, .late-roll, .late-postcard, .late-answers) > *,
+  .ergou.theater[data-beat] .ergou-late :is(.late-note, .late-slider, .late-pieces, .late-dossier, .late-snow-letter, .late-snow-memories) {
+    position: static;
+    inset: auto;
+    width: 100%;
+    height: auto;
+    margin: 0;
+  }
+  .ergou.theater .ergou-late > :is(.late-perspectives, .late-case):not(.journal-art) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .theater .late-case .late-note { grid-column: 1/-1; }
+  .theater .late-case .late-pieces { grid-template-rows: repeat(3, auto); gap: 8px; }
+  .theater .late-pieces .late-prop { grid-template-rows: 62px auto; }
+  .ergou.theater[data-beat] .ergou-late .late-case .late-dossier { position: relative; inset: auto; margin-block: 16px; }
+  .ergou.theater[data-beat=pieces] .late-case .late-dossier p { bottom: 9%; right: 0; width: 100%; }
+  .theater .late-case .late-dossier strong { top: 10%; }
+  .theater .late-case .late-dossier::before { inset-block: 19% 33%; }
+  .ergou.theater[data-beat=pieces] .late-dossier img:not(.journal-clip) { margin-bottom: 0; align-self: center; translate: 0 100%; }
+  .ergou.theater .ergou-late > .late-river:not(.journal-art) { padding-top: 190px; align-content: start; }
+  .ergou.theater .late-river .late-river-bank { top: 6px; height: 170px; }
+  .theater .late-river-light { inset-block: 0 auto; height: 170px; }
+  .theater .late-snow-memories figure { min-width: 0; }
+  .theater .late-snow-memories img { height: 120px; object-fit: contain; }
+  .theater .late-snow .late-snow-letter { grid-template-rows: 120px auto; }
+  .theater .late-snow .late-recovered { z-index: 1; }
+  .theater .late-perspectives :is(.late-slider, .late-note) { grid-column: 1/-1; }
+  .ergou.theater .late-perspectives .late-prop {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, clamp(55px, 17vw, 105px)) auto;
+    gap: 6px;
+    scale: 1;
+  }
+  .theater .late-perspectives .late-prop span { position: static; grid-column: 1/-1; padding: 4px; white-space: normal; }
+  .theater .late-slider input { height: 30px; }
+  .ergou.theater .late-close > img, .ergou.theater .late-roll > .late-roll-photo { max-height: 180px; object-fit: contain; }
+  .theater .late-roll-people { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  .theater .late-roll .late-roll-people button { width: 100%; height: auto; grid-template-rows: 92px auto; }
+  .theater .late-roll-people span { width: 100%; padding: 5px 0; }
+  .theater .late-postcard .journal-reunion { display: none; }
+  .theater .late-postcard h3 { writing-mode: horizontal-tb; text-align: center; font-size: 18px; }
+  .theater .late-postcard .late-card-options { gap: 10px; grid-template-rows: auto auto; }
+  .theater .late-card-options .late-prop { grid-template-rows: clamp(80px, 23vw, 135px) auto; }
+  .theater .late-card-options .late-prop span { font-size: 13px; }
+  .theater .late-postcard .late-writing { padding: 12px; line-height: 1.6; font-size: 15px; }
+  .theater .late-postcard .late-writing textarea { height: 68px; background: #fff8ed; font-size: 16px; }
+  .theater .late-postcard .late-writing label { min-width: 0; }
+  .theater .late-answers .answer-scene img { height: 112px; }
+  .theater .late-answers .answer-options { flex-direction: column; gap: 6px; }
+  .theater .late-answers .answer-options button { height: 54px; width: 100%; }
+  .theater[data-beat=finale] :is(.ergou-stage-frame, .ergou-page-heading) { display: none; }
+  .ergou.theater[data-beat=finale] .ergou-book[data-journal] .ergou-page .ergou-dialogue.closing-lines {
+    grid-row: 1/4;
+    font-size: clamp(18px, 5vw, 26px);
+    text-align: center;
+    line-height: 2;
+    padding-block: 40px;
+  }
+}
+@media (max-width: 480px) {
+  .theater .ergou-work-title { display: none; }
+  .theater .ergou-chapters button span { font-size: 15px; }
+  .theater .ergou-chapters button b { display: none; }
+}

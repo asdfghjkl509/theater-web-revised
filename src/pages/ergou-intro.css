@@ -227,7 +227,7 @@ dialog button {position:relative;overflow:hidden}
 h2 {font-size:1.55em;text-align:center;margin:0 0 12px}
 h3,h4 {margin:.45em 0;font-size:1.32em}
 .intro-note {text-align:center;margin-bottom:1em;color:#503c26}
-.intro-note summary {position:absolute;top:18px;right:4%;color:var(--gold);cursor:pointer;font-size:.9em}
+.intro-note summary {width:fit-content;margin:auto;padding:6px 14px;color:var(--gold);cursor:pointer;font-size:.95em}
 .tabs,.chapter-title,.dates,.cast {display:flex;align-items:center}
 .tabs {gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:14px}
 
@@ -292,13 +292,18 @@ h3,h4 {margin:.45em 0;font-size:1.32em}
   article {font-size:14px;padding:10px 3%}
   .profile {min-height:min(290px,41svh)}
   h2 {font-size:1.23em}
-  .intro-note summary {top:14px}
-  .deck {grid-template-columns:42px 1fr 42px;gap:4px}
+  h2:has(+ .intro-note) {margin-bottom:0}
+  .intro-note {margin-bottom:6px}
+  .deck {grid-template-columns:42px minmax(0,1fr) 42px;gap:4px}
+  .chapter-title {flex-wrap:wrap}
+  .slide audio {width:100%;min-width:0}
   .slide {grid-column:1/-1;min-height:0}
   .arrow {grid-row:2;width:40px;height:40px}
   .song,.dossier {grid-template-columns:1fr;gap:6px;min-height:0}
-  .cast {width:min(78vw,33svh);margin:auto;aspect-ratio:1 / .89}
-  .portrait {aspect-ratio:1/1.8}
+  .cast {width:min(100%, 78vw, 36svh);margin:auto;aspect-ratio:auto;display:grid}
+  .cast button {position:relative;grid-area:1/1;bottom:auto;line-height:1.5}
+  .portrait {aspect-ratio:1/2.09}
+  .portrait img {top:0}
   .song>div:first-child,.term {padding:.4em}
   .tabs {gap:4px}
   .tabs button {font-size:13px;padding:.4em .5em}
@@ -346,5 +351,5 @@ h3,h4 {margin:.45em 0;font-size:1.32em}
   .song audio {height:40px}
   .song {gap:0}
   .tabs {margin-bottom:7px}
-  .cast {width:27svh;aspect-ratio:1 / .93}
+  .cast {width:min(100%, max(200px, 30svh))}
 }
