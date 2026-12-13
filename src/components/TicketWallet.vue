@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
+import MemoryPages from './MemoryPages.vue';
 
 const props = defineProps({ shows: Array });
 const ergou = 'finding-li-ergou';
@@ -90,12 +91,15 @@ watch([current, vertical, back], async ([record, portrait, reverse], _, onCleanu
     <template v-if="current">
       <p>{{ current.name }} · {{ current.date }} · {{ current.seat }}</p>
       <p>{{ current.note }}</p>
+      <details v-if="current.memory" :key="current.serial" class="archive"><summary>观演回忆录</summary><MemoryPages :memory="current.memory" /></details>
     </template>
     <p v-else>《{{ selected.title }}》未解锁 · {{ selected.id === ergou ? '完成多人导赏后领取' : '多人导赏暂未开放' }}</p>
   </section>
 </template>
 
 <style scoped>
+.archive{max-height:34dvh;overflow:auto;text-align:left;padding:.8em;border-block:1px solid #96533255}
+.archive summary{cursor:pointer;color:var(--wine);font-weight:bold}
 .wallet, .detail { color: #71432a; font-size: 14px; }
 .stubs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin-top: 20px; }
 .stubs button { color: inherit; min-width: 0; animation: draw .55s var(--spring) var(--delay) backwards; }

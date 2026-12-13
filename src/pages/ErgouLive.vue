@@ -259,6 +259,7 @@ function issue() {
   const date = new Date(me.value.completedAt || r.ended);
   const record = {
     letter:assistant.value?.letter,
+    memory:assistant.value?.memory,
     name:me.value.name, seat:label.value, serial:me.value.serial || r.code+'-'+me.value.id.slice(0,6),
     date:date.toLocaleDateString('sv-SE')+' '+clock(date), code:r.code,
     time:duration(r.watched/1000), count:r.audience, note:note.value.trim(),
@@ -366,7 +367,7 @@ onBeforeUnmount(() => {
             <button v-if="owner" @click="send('groupFrame')" :disabled="seatedTrio">定位人物合影</button>
             <button @click="fullscreen">全屏</button>
           </div>
-          <div v-if="showing" id="stage-actions"></div>
+          <div id="stage-actions"></div>
           <div v-if="finale" class="controls">
             <div class="row"><button class="burst" @click="stage.unlock();send('applause')">献上掌声 · {{ room.members.filter(m=>m.clap).length }} 人</button>
               <button class="burst" :disabled="dimming || me.lit" @click="send('light')">{{ dimming ? '灯光渐暗中' : me.lit ? '已点亮' : '点亮我的座位' }} · {{ room.members.filter(m=>m.lit).length }} 盏</button><button class="red" @click="issue()">领取纪念票根</button><button v-if="me.sent" @click="assistant.read()">拆阅回信</button>
@@ -402,7 +403,7 @@ onBeforeUnmount(() => {
               <button v-if="showing || finale" :class="{active:panel==='人物'}" @click="panel='人物'">人物</button>
               <button v-if="showing || finale" :class="{active:panel==='导赏'}" @click="panel='导赏'">AI 导赏</button>
             </nav>
-            <LiveGuide v-if="showing || finale" v-show="panel==='导赏'" ref="assistant" :key="room.startAt" :room="room" :me="me" :send="send" :seconds="mediaTime" :now="now" @speak="speaking=$event" @notify="notify" @open="panel='导赏'"/>
+            <LiveGuide v-if="showing || finale" v-show="panel==='导赏'" ref="assistant" :key="room.startAt" :room="room" :me="me" :send="send" :seconds="mediaTime" :now="now" :seat="label" :watched="duration(room.watched/1000)" @save="issue" @speak="speaking=$event" @notify="notify" @open="panel='导赏'"/>
             <div v-if="panel==='人物' && (showing || finale)" class="castList">
               <button v-for="(item,i) in people.items" :key="item.name" @click="openProfile(i)">{{item.name}}</button>
             </div>

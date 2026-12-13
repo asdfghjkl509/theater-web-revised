@@ -84,6 +84,7 @@ export class Ensemble {
       const entry = { name: member.name, text: text.trim().slice(0, sharing ? 1000 : 160), at: now, id: uuid(), node, phase: r.phase };
       if (sharing) {
         entry.kind = 'card';
+        if (['video','script','compare'].includes(value.source)) entry.source=value.source;
         if (typeof value.question === 'string') entry.question = value.question.trim().slice(0,900);
         r.card = entry;
       }
