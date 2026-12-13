@@ -52,7 +52,7 @@ async function query(text,voice=false,kind=role.value ? 'role' : 'guide') {
   if (busy.value || !text.trim()) return;
   const name = role.value;
   const id = name || 'guide';
-  const history = JSON.stringify(chat.value.filter(item=>item.node<=node.value && !item.failed).slice(-3));
+  const history = JSON.stringify(chat.value.filter(item=>item.node<=node.value && !item.failed && !item.local).slice(-3));
   busy.value = true;
   question.value = '';
   const index = node.value;
@@ -144,7 +144,7 @@ defineExpose({talk,read,receive,letter,listening,stop,viewCard});
       {{cues[room.poll.node].title}}最打动你的是？
       <div class="flow"><button v-for="(v,i) in ['旋律','人物']" :key="v" :class="{red:room.poll.votes[me.id]===i}" :disabled="finale" @click="send('vote',i)">{{v}} · {{count(i)}}</button></div>
     </article>
-    <div class="heading">{{role ? role+' · AI 剧中人物演绎' : 'AI 艺术导赏员'}}<button v-if="role" @click="talk('')">返回导赏</button></div>
+    <div class="heading">{{role ? role+' · AI 剧中人物演绎' : 'AI 艺术导赏员'}}<small v-if="busy" role="status">正在生成…</small><button v-if="role" @click="talk('')">返回导赏</button></div>
     <template v-if="role"><small>依据剧本设定的文学想象 · {{finale?'完整剧情':'随演出解锁记忆'}}</small></template>
     <template v-else>
       <article :key="node"><b>{{finale?'谢幕回顾':cues[node].title+'　'+time}}</b><p>{{notes[node]}}</p></article>
