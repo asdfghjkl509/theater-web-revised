@@ -73,7 +73,7 @@ export class Ensemble {
       member.completedAt = now;
       member.serial = this.state.code+'-'+uuid().slice(0,6).toUpperCase();
     }
-    Object.assign(this.state, { mic:false, caption:null, phase: 'finale', person: null, playing: false, ended: now });
+    Object.assign(this.state, { mic:false, phase: 'finale', person: null, playing: false, ended: now });
   }
   apply(member, { action, value }, now) {
     const r = this.state;
@@ -84,7 +84,6 @@ export class Ensemble {
       const entry = { name: member.name, text: text.trim().slice(0, sharing ? 1000 : 160), at: now, id: uuid(), node, phase: r.phase };
       if (sharing) {
         entry.kind = 'card';
-        if (['video','script','compare'].includes(value.source)) entry.source=value.source;
         if (typeof value.question === 'string') entry.question = value.question.trim().slice(0,900);
         r.card = entry;
       }
@@ -118,25 +117,11 @@ export class Ensemble {
       }
       if (member.id === r.host) {
         if (action === 'inviteLetter') { r.invitation = now; return; }
-        if (action === 'mic') { r.mic = value === true; r.caption = null; return; }
+        if (action === 'mic') { r.mic = value === true; return; }
         if (action === 'poll') { r.poll = { node, votes:{} }; return; }
-        if (action === 'translation' && r.mic && r.caption && r.caption.text === value?.text && typeof value.english === 'string') {
-          r.caption.english = value.english.slice(0,500);
-          return;
-        }
-        if (action === 'translation') return;
-        if (action === 'caption' && r.mic && typeof value === 'string') {
-          r.caption = { text:value.slice(0,300), at:now };
-          r.transcript = [...(r.transcript || []),r.caption.text].slice(-60);
-          return;
-        }
       }
       if (action === 'reaction' && moods.includes(value)) member.votes[node] = value;
-      else if (action === 'rhythm' && cues[node].rhythm && r.playing) {
-        if (now - (member.beat || 0) < 160) return;
-        member.beat = r.wave = now;
-        r.beats++;
-      } else {
+      else {
         if (r.host !== member.id) return '仅主持人可控制演出';
         if (action === 'person' && (value === null || (Number.isInteger(value) && guide.people.items[value]))) {
           r.person = value;
@@ -168,8 +153,8 @@ export class Ensemble {
           viewer.votes = {};
         }
         Object.assign(r, {
-          letters:0, invitation:null, poll:null, card:null, caption:null, transcript:[], mic:false, phase:'countdown', mode:'video', startAt:now+3000, updated:now+3000,
-          playing:true, position:0, watched:0, photo:0, beats:0, wave:0,
+          letters:0, invitation:null, poll:null, card:null, mic:false, phase:'countdown', mode:'video', startAt:now+3000, updated:now+3000,
+          playing:true, position:0, watched:0, photo:0,
           ended:null, audience:r.members.length,
         });
       } else if (action === 'applause') member.clap = now;
@@ -193,8 +178,8 @@ export class Ensemble {
     if (r) {
       r.version++;
       const fields = {
-        chat:[], reaction:[], rhythm:['beats','wave'], play:['position','updated','playing','watched','person'],
-        seek:['position','updated','playing','watched','person'], caption:['caption'], translation:['caption'], mic:['mic','caption'],
+        chat:[], reaction:[], play:['position','updated','playing','watched','person'],
+        seek:['position','updated','playing','watched','person'], mic:['mic'],
         poll:['poll'], vote:['poll'], card:['card'], inviteLetter:['invitation'], letter:['letters','lastLetter'],
       };
       let delta, snapshot;
@@ -209,7 +194,6 @@ export class Ensemble {
         const peer = ws.deserializeAttachment();
         if (peer?.id) send(ws, peer.stp && delta ? delta : (snapshot ??= this.snapshot()));
       }
-      if (r.flushAt) times.push(r.flushAt);
       for (const m of r.members) if (m.expires) times.push(m.expires);
       if (r.phase === 'countdown') times.push(r.startAt);
       else if (r.playing) times.push(r.updated + (duration - r.position) * 1000);
@@ -217,12 +201,9 @@ export class Ensemble {
     return this.store.save(r, Math.ceil(Math.min(...times)));
   }
   tick() {
-    const r = this.state;
     const now = Date.now();
-    const rhythm = r?.flushAt <= now && r.phase === 'show' && positionAt(r,now) < duration && !r.members.some(m => m.expires && m.expires <= now);
-    if (r && r.flushAt <= now) delete r.flushAt;
     this.advance(now);
-    return this.publish(rhythm ? 'rhythm' : undefined);
+    return this.publish();
   }
   close(ws, leave = false) {
     const member = this.state?.members.find(m => m.id === ws.deserializeAttachment()?.id);
@@ -286,14 +267,9 @@ export class Ensemble {
     }
     if (stp) {
       member.lastSeq = seq;
-      if (action !== 'rhythm') ack();
+      ack();
     }
     if (changed) return this.publish();
-    if (action === 'rhythm') {
-      if (this.state.flushAt) return;
-      this.state.flushAt = now + 200;
-      return this.store.save(this.state,Math.min(this.state.flushAt,...this.state.members.map(m=>m.expires || Infinity)));
-    }
     return this.publish(action, member);
   }
 }

@@ -4,7 +4,7 @@ import { cueAt, cues } from '../ergouScore';
 import { notes, questions, topics } from '../stageNotes';
 import { stageVoice } from '../stageVoice';
 import StageStudio from './StageStudio.vue';
-const props = defineProps(['room','me','seconds','now','send','seat','watched']);
+const props = defineProps(['room','me','seconds','now','send','seat','watched','reflection']);
 const emit = defineEmits(['notify','open','speak','save']);
 const studio = ref();
 const memory = computed(()=>studio.value?.memory);
@@ -19,18 +19,16 @@ watch(state,value=>{
 },{deep:true});
 const letter = computed(()=>props.me.sent ? state.value.letter : '');
 const pending = new Map();
-const sources = {video:'现场视频',script:'剧本整理稿',compare:'两版对照'};
-const source = ref('video');
-function ask(kind,question='',name='',history='',basis='video') {
+function ask(kind,question='',name='',history='',reflection='') {
   return new Promise(resolve=>{
-    const seq = props.send('ai',{kind,question,name,history,source:basis});
+    const seq = props.send('ai',{kind,question,name,history,reflection});
     const fail = {failed:true,text:'连接中断，请重试'};
     if (!seq) return resolve(fail);
     const timer = setTimeout(()=>receive({...fail,seq}),28000);
     pending.set(seq,result=>{ clearTimeout(timer); resolve(result); });
   });
 }
-const { mic, openingMic, listen, listening, speak, speaking, stopSpeech, signal, recognize, recording, bilingual, stop } = stageVoice(props,emit,ask);
+const { mic, openingMic, listen, listening, speak, speaking, stopSpeech, signal, stop } = stageVoice(props,emit);
 let submission;
 function receive(event) {
   if (event.type === 'signal') return signal(event);
@@ -53,19 +51,17 @@ function talk(name) {
     box.value.scrollIntoView({block:'nearest'});
   });
 }
-async function query(text,voice=false,kind=role.value ? 'role' : 'guide') {
+async function query(text,kind=role.value ? 'role' : 'guide') {
   if (busy.value || !text.trim()) return;
   const name = role.value;
   const id = name || 'guide';
-  const basis = kind==='guide' ? source.value : undefined;
-  const history = JSON.stringify(chat.value.filter(item=>item.source===basis && item.node<=node.value && !item.failed && !item.local).slice(-3));
+  const history = JSON.stringify(chat.value.filter(item=>item.node<=node.value && !item.failed && !item.local).slice(-3));
   busy.value = true;
   question.value = '';
   const index = node.value;
-  const result = await ask(kind,text,name,history,basis);
-  state.value[id] = [...(state.value[id] || []),{question:text,text:result.text,source:result.source,pages:result.pages,failed:result.failed,local:result.local,node:index}].slice(-30);
+  const result = await ask(kind,text,name,history);
+  state.value[id] = [...(state.value[id] || []),{question:text,text:result.text,failed:result.failed,local:result.local,node:index}].slice(-30);
   busy.value = false;
-  if (box.value && voice && !result.failed && !props.room.mic) speak(result.text);
   await nextTick();
   if (!box.value) return;
   const latest = box.value.querySelector('.answer:last-of-type');
@@ -126,21 +122,15 @@ watch(finale,done=>{
   role.value = '';
 
 });
-watch([finale,busy],([done,working])=>{
-  if (!done || working || !props.room.transcript?.length || state.value.notesRequested) return;
-  state.value.notesRequested = true;
-  query('整理课堂笔记',false,'notes');
-},{immediate:true});
 const count = i=>Object.values(props.room.poll.votes).filter(v=>v===i).length;
 const prompts = ['30 秒讲解','1 分钟深度讲解','课堂讨论问题'];
 const shared = computed(()=>props.room.card && props.now-props.room.card.at<18000);
-const caption = computed(()=>props.room.caption && props.now-props.room.caption.at<10000);
 defineExpose({talk,read,receive,letter,listening,stop,viewCard,memory});
 </script>
 <template>
   <section ref="box" class="guide">
     <Teleport to="#stage-actions">
-      <StageStudio ref="studio" :room="room" :me="me" :node="node" :time="finale?watched:time" :seat="seat" :state="state" :ask="ask" :send="send" @save="emit('save')"/>
+      <StageStudio ref="studio" :room="room" :me="me" :node="node" :time="finale?watched:time" :seat="seat" :state="state" :reflection="reflection" :ask="ask" :send="send" @save="emit('save')"/>
       <div class="flow stage-actions">
         <button v-if="host && !finale" class="featured" @click="studio.open('director')">AI 导播台</button>
         <button v-if="host && !finale" :disabled="openingMic" :class="{red:room.mic}" @click="mic">{{openingMic?'正在开启麦克风…':room.mic?'结束讲述':'开始语音讲述'}}</button>
@@ -157,41 +147,32 @@ defineExpose({talk,read,receive,letter,listening,stop,viewCard,memory});
     <div class="heading">{{role ? role+' · AI 剧中人物演绎' : 'AI 艺术导赏员'}}<small v-if="busy" role="status">正在生成…</small><button v-if="role" @click="talk('')">返回导赏</button></div>
     <template v-if="role"><small>依据剧本设定的文学想象 · {{finale?'完整剧情':'随演出解锁记忆'}}</small></template>
     <template v-else>
-      <div class="sources" aria-label="导赏依据">
-        <button v-for="(label,key) in sources" :key="key" :aria-pressed="source===key" @click="source=key">{{label}}</button>
-      </div>
       <article :key="node"><b>{{finale?'谢幕回顾':cues[node].title+'　'+time}}</b>
-        <p v-if="source==='video'">{{notes[node]}}</p>
-        <p v-else>{{source==='script'?'按曲名检索 43 页观众整理稿，可能包含后续剧情。':'分别查阅现场字幕与剧本整理稿，对照两版差异。'}}</p>
+        <p>{{notes[node]}}</p>
       </article>
       <article v-if="host && room.mic">
         <b>主持人导赏助手</b>
         <p>{{cues[node].quiet?'从家常细节讲到普通青年的牵挂。你想寄给他们哪一件今天的小事？建议邀请大家写信。':'请大家听一听声部的变化。哪一个瞬间最打动你？建议发起投票。'}}</p>
-        <div class="flow"><button @click="recognize()">{{recording?'暂停字幕':'开启字幕'}}</button><label><input type="checkbox" v-model="bilingual"> 中英双语</label>
-          <button v-for="(p,i) in prompts" :key="p" :disabled="busy" @click="query(p,false,['short','long','discuss'][i])">{{p}}</button>
+        <div class="flow">
+          <button v-for="(p,i) in prompts" :key="p" :disabled="busy" @click="query(p,['short','long','discuss'][i])">{{p}}</button>
           <button @click="send('poll')">发起投票</button><button @click="send('inviteLetter')">邀请写信</button><button @click="send('card',notes[node])">推送导赏卡</button>
         </div>
       </article>
-      <details v-if="room.transcript?.length"><summary>讲解回顾</summary><p v-for="(line,i) in room.transcript" :key="i">{{line}}</p><button :disabled="busy" @click="query('整理课堂笔记',false,'notes')">整理课堂笔记</button></details>
-      <div class="flow"><button v-for="q in questions" :key="q" :disabled="busy" @click="query(q)">{{q}}</button></div>
+      <details class="question-prompts"><summary>提问参考</summary><div class="flow"><button v-for="q in questions" :key="q" :disabled="busy" @click="query(q)">{{q}}</button></div></details>
     </template>
     <article class="answer" v-for="(item,i) in chat" :key="i"><b>我 · {{item.question}}</b><small v-if="item.local"> · 本地参考资料</small><p>{{item.text}}</p>
-      <small v-if="item.source">{{sources[item.source]}} · {{cues[item.node]?.title}}</small>
-      <small v-if="item.pages?.length">　剧本整理稿检索页 · {{item.pages.join('、')}}</small>
       <div v-if="!item.failed" class="flow">
         <button v-if="!room.mic" @click="speak(item.text)">朗读</button>
-        <button v-if="host && !finale" @click="send('card',{question:item.question, text:item.text,source:item.source})">分享给全场</button>
+        <button v-if="host && !finale" @click="send('card',{question:item.question, text:item.text})">分享给全场</button>
       </div>
     </article>
     <form @submit.prevent="query(question)"><input v-model="question" maxlength="300" :placeholder="busy?'正在思考…':'写下你的问题'"><button :disabled="busy || !question.trim()">提问</button></form>
     <button v-if="speaking" @click="stopSpeech">停止朗读</button>
-    <button v-else-if="!room.mic" :disabled="busy" @click="recognize(text=>query(text,true))">{{recording?'取消录音':'语音提问'}}</button>
     <Teleport to="#stage-effects">
       <div v-if="room.letters && !finale && room.mode==='video' && ((seconds>=287 && seconds<442) || now-room.lastLetter<8000)" class="range" :style="{'--light':Math.min(1,Math.max(0,(seconds-287)/115))}">
         <small>已寄出 {{room.letters}} 封家书</small>
         <span v-for="i in room.letters" :key="i" :style="{left:3+i*37%94+'%',bottom:12+Math.abs(Math.sin((i*37%94)/16))*22+'%'}"><i>✉</i>✦</span>
       </div>
-      <div v-if="caption" class="caption" aria-live="polite">{{room.caption.text}}<br>{{room.caption.english}}</div>
       <button v-if="shared" class="badge" @click="viewCard(room.card)">查看导赏卡</button>
       <dialog ref="cardDialog" class="letter shared-card" aria-label="主持人分享的导赏卡" @close="selectedCard=null">
         <template v-if="selectedCard">
@@ -200,7 +181,6 @@ defineExpose({talk,read,receive,letter,listening,stop,viewCard,memory});
             <button @click="cardDialog.close()">关闭</button>
           </div>
           <div class="card-content">
-            <small v-if="selectedCard.source">导赏依据 · {{sources[selectedCard.source]}}</small>
             <strong v-if="selectedCard.question">问 · {{selectedCard.question}}</strong>
             <p>{{selectedCard.text}}</p>
           </div>
@@ -229,9 +209,9 @@ defineExpose({talk,read,receive,letter,listening,stop,viewCard,memory});
 .guide{max-height:48vh;overflow:auto;scrollbar-width:thin;font-size:.93em;overflow-wrap:anywhere;padding-right:.3em;scrollbar-color:var(--gold) transparent}
 .guide>*+*,.letter>*+*{margin-top:.85em}
 .heading,b{color:var(--gold);font-weight:500}
-.sources{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-radius:7px;background:#1f100c;padding:3px}
-.sources button{font-size:clamp(12px,.94vw,16px);min-height:38px;padding:.3em 0;border-color:transparent}
-.sources [aria-pressed=true]{color:#ffe0a6;border-color:#c59158;background:#673323}
+.question-prompts summary{cursor:pointer;color:var(--gold)}
+.question-prompts .flow{margin-top:.5em}
+@media(max-width:640px){.guide{max-height:none;overflow:visible;padding-right:0}.question-prompts button{white-space:normal;text-align:left}}
 .heading{position:sticky;top:0;z-index:1;background:#351b13;padding:.4em;display:flex;align-items:center;justify-content:space-between}
 .flow,form{display:flex;align-items:center;gap:.45em;flex-wrap:wrap}
 .stage-actions{justify-content:center;padding:.65em;border-top:1px solid var(--line);color:var(--gold);font-size:clamp(14px,1vw,18px)}
@@ -252,11 +232,10 @@ form input{flex:1;min-width:0;background:#24100c;color:inherit;border:1px solid 
 .card-content strong{color:#862518;line-height:1.6}
 .letter button{border-color:#8d522e66}.seal{float:right;margin-left:.5em}.letter .red:last-child{margin-left:auto}
 textarea{display:block;width:100%;height:9em;resize:vertical;border:none;background:repeating-linear-gradient(transparent 0 calc(2em - 1px),#81421845 calc(2em - 1px) 2em);color:inherit;font:inherit;line-height:2em}
-.range,.caption,.badge{position:absolute;z-index:6;pointer-events:none}
+.range,.badge{position:absolute;z-index:6;pointer-events:none}
 .range{inset:0;overflow:hidden;color:#ffdc80;text-shadow:0 0 9px gold}
 .range:before{content:'';position:absolute;inset:40% 0 0;background:url('/assets/ergou/late/mountain_ink.webp') center/100% 100%;opacity:calc(.42 * var(--light));mask-image:linear-gradient(transparent,black)}
 .range small{position:absolute;left:1em;top:1em;letter-spacing:.12em;text-shadow:0 1px 4px #150700}.range span{position:absolute}.range i{position:absolute;opacity:0}
-.caption{bottom:20%;left:50%;transform:translateX(-50%);width:max-content;max-width:90%;padding:.4em .9em;background:#130a06db;text-align:center;color:white;overflow-wrap:anywhere}
 .badge{right:1em;top:1em;background:#391911;pointer-events:auto}
 @media(prefers-reduced-motion:no-preference){
 .letter[open]{animation:unfold .75s cubic-bezier(.18,.82,.21,1)}.letter::backdrop,article{animation:appear .55s ease-out}

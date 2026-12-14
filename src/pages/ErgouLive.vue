@@ -39,7 +39,8 @@ const notice = ref('');
 const now = ref(Date.now());
 const message = ref('');
 const historyBox = ref();
-const note = ref('');
+const note = ref(null);
+const reflection = computed(()=>note.value?.trim() ?? me.value?.note ?? '');
 const ticket = ref();
 const panel = ref('');
 const assistant = ref();
@@ -88,13 +89,19 @@ const track = computed(() => cues[cue.value]);
 const watching = computed(() => showing.value && room.value.mode==='video');
 const person = computed(() => people.items[localPerson.value ?? room.value?.person]);
 const dismissed = ref(false);
+const profileDialog = ref();
+watch([person,dismissed,profileDialog], ([active, hidden, dialog]) => {
+  if (!dialog) return;
+  if (active && !hidden && !dialog.open) dialog.showModal();
+  if ((!active || hidden) && dialog.open) dialog.close();
+}, {flush:'post'});
 watch(() => room.value?.person, () => { localPerson.value = null; dismissed.value = false; });
 watch(seatedTrio, active => { if (!active) localPerson.value = null; });
 watch(() => room.value?.mode, () => { if (panel.value==='互动') panel.value='交流'; });
 function closePerson() {
+  dismissed.value = true;
   localPerson.value = null;
   if (owner.value && showing.value) send('person',null);
-  else dismissed.value = true;
 }
 const dimming = computed(() => now.value < room.value.ended + finaleTransitionMs);
 const finale = computed(() => room.value.phase === 'finale');
@@ -122,7 +129,7 @@ function notify(text) {
 function send(action,value) {
   if (socket?.readyState !== 1) return false;
   const data = frame(action,{value});
-  if (!['sync','signal','ai','rhythm','leave','snapshot','caption'].includes(action)) pending.set(seq,data);
+  if (!['sync','signal','ai','leave','snapshot'].includes(action)) pending.set(seq,data);
   socket.send(data);
   return seq;
 }
@@ -149,7 +156,6 @@ function connect(action,number) {
       const next = { ...current,...event.patch,version:event.version };
       if (event.entry) next.chat = [...current.chat,event.entry].slice(-300);
       if (event.member) next.members = current.members.map(m => m.id === event.member.id ? {...m,...event.member} : m);
-      if (event.type === 'caption') next.transcript = [...(current.transcript || []),event.patch.caption.text].slice(-60);
       room.value = next;
       if (event.type === 'poll') panel.value = '导赏';
       if (event.type === 'card' && owner.value) notify('导赏卡已分享到剧场交流');
@@ -203,7 +209,8 @@ function leave() {
   set.value = 0;
   panel.value = '';
   busy.value = inSeat.value = loaded.value = synced = false;
-  message.value = note.value = hover.value = '';
+  message.value = hover.value = '';
+  note.value = null;
 }
 async function invite() {
   const link = location.href.split('#')[0]+'#/finding-li-ergou/live/'+room.value.code;
@@ -238,7 +245,7 @@ watch(() => room.value?.phase,phase => {
   localPerson.value = null;
   if (phase === 'countdown') {
     ticket.value = null;
-    note.value = '';
+    note.value = null;
     mediaTime.value = 0;
   }
   if (phase === 'show' || phase === 'finale') panel.value = '交流';
@@ -262,7 +269,7 @@ function issue() {
     memory:assistant.value?.memory,
     name:me.value.name, seat:label.value, serial:me.value.serial || r.code+'-'+me.value.id.slice(0,6),
     date:date.toLocaleDateString('sv-SE')+' '+clock(date), code:r.code,
-    time:duration(r.watched/1000), count:r.audience, note:note.value.trim(),
+    time:duration(r.watched/1000), count:r.audience, note:reflection.value,
   };
   try {
     localStorage.setItem('ergou-ticket-'+record.serial, JSON.stringify(record));
@@ -329,8 +336,9 @@ onBeforeUnmount(() => {
               </div>
             </div>
             <div v-if="finale || lobby" class="bill"><strong>寻找李二狗</strong><small>{{lobby?'等待开演':'谢幕 · 万家灯火'}}</small></div>
-            <section v-if="person && !dismissed" class="portrait" role="dialog" :aria-label="person.name" @keydown.esc="closePerson">
-              <div>
+          </EnsembleStage>
+            <dialog ref="profileDialog" class="portrait" :aria-label="person?.name" @cancel.prevent="closePerson" @click.self="closePerson">
+              <div v-if="person">
                 <div class="profile-heading">
                   <h2>{{person.name}}</h2>
                   <button @click="assistant.talk(person.name);closePerson()">与角色对话</button>
@@ -341,8 +349,7 @@ onBeforeUnmount(() => {
                   <p v-for="line in person.bio" :key="line">{{line}}</p>
                 </div>
               </div>
-            </section>
-          </EnsembleStage>
+            </dialog>
           <div v-if="lobby" class="row bottom">
             <button @click="send('loaded',false);panel='';inSeat=false">返回选座</button>
             <span>已准备 {{ ready }} / {{ room.members.length }}</span>
@@ -373,7 +380,7 @@ onBeforeUnmount(() => {
               <button class="burst" :disabled="dimming || me.lit" @click="send('light')">{{ dimming ? '灯光渐暗中' : me.lit ? '已点亮' : '点亮我的座位' }} · {{ room.members.filter(m=>m.lit).length }} 盏</button><button class="red" @click="issue()">领取纪念票根</button><button v-if="me.sent" @click="assistant.read()">拆阅回信</button>
               <button v-if="owner" @click="send('replay')">重新欣赏</button></div>
             <p>如果可以给七十多年前的他们带去今天的一份记忆，你最想告诉他们什么？</p>
-            <div class="row"><input v-model="note" maxlength="200" placeholder="写下感悟，随票根保存在本机"><button class="burst" :disabled="!note.trim()" @click="send('reflection',note)">分享到留言墙</button></div>
+            <div class="row"><input v-model="note" maxlength="200" placeholder="写下感悟，随票根保存在本机"><button class="burst" :disabled="!note?.trim()" @click="send('reflection',note)">分享到留言墙</button></div>
           </div>
         </div>
         <aside>
@@ -403,7 +410,7 @@ onBeforeUnmount(() => {
               <button v-if="showing || finale" :class="{active:panel==='人物'}" @click="panel='人物'">人物</button>
               <button v-if="showing || finale" :class="{active:panel==='导赏'}" @click="panel='导赏'">AI 导赏</button>
             </nav>
-            <LiveGuide v-if="showing || finale" v-show="panel==='导赏'" ref="assistant" :key="room.startAt" :room="room" :me="me" :send="send" :seconds="mediaTime" :now="now" :seat="label" :watched="duration(room.watched/1000)" @save="issue" @speak="speaking=$event" @notify="notify" @open="panel='导赏'"/>
+            <LiveGuide v-if="showing || finale" v-show="panel==='导赏'" ref="assistant" :key="room.startAt" :room="room" :me="me" :send="send" :seconds="mediaTime" :now="now" :seat="label" :watched="duration(room.watched/1000)" :reflection="reflection" @save="issue" @speak="speaking=$event" @notify="notify" @open="panel='导赏'"/>
             <div v-if="panel==='人物' && (showing || finale)" class="castList">
               <button v-for="(item,i) in people.items" :key="item.name" @click="openProfile(i)">{{item.name}}</button>
             </div>
@@ -435,17 +442,15 @@ onBeforeUnmount(() => {
       </div>
       <template v-if="inSeat">
         <footer class="row"><button @click="leave">离开房间</button><span>{{label}}　·　{{clock(now)}}</span>
-          <button v-if="watching && !track.speech" @click="toggle('互动')">{{track.rhythm?'节奏应答':'音乐感受'}}</button>
+          <button v-if="watching && !track.speech" @click="toggle('互动')">音乐感受</button>
           <button v-if="owner && showing" @click="send('finish')">谢幕</button><button v-if="lobby" @click="invite">{{copied?'✓ 已复制':'邀请朋友'}}</button>
         </footer>
       </template>
       <div v-if="(!inSeat && panel==='观众') || (showing && panel==='互动')" class="drawer paper">
         <div class="row"><h2>{{inSeat?'观众互动':'同场观众'}}</h2><button @click="panel=''">收起</button></div>
         <template v-if="panel==='互动' && showing">
-            <p>{{track.rhythm?'跟随音乐点击节拍':'这一段音乐让你感受到什么？'}}</p>
-            <div v-if="track.rhythm" class="row rhythm" :class="{wave:now-room.wave<320}">全场 {{ room.beats }} 拍
-              <button class="burst" v-for="i in 6" :key="i" :class="{red:Math.floor(pos/.414)%6===i-1}" :disabled="!room.playing" @click="send('rhythm')">{{ i }}</button>点击应答</div>
-            <div v-else class="row moods"><button v-for="(m,i) in moods" :key="m" :class="{red:me.votes[cue]===m}" @click="send('reaction',m)">{{ m }} {{ room.votes[cue][i] }}</button></div>
+            <p>这一段音乐让你感受到什么？</p>
+            <div class="row moods"><button v-for="(m,i) in moods" :key="m" :class="{red:me.votes[cue]===m}" @click="send('reaction',m)">{{ m }} {{ room.votes[cue][i] }}</button></div>
         </template>
         <div v-else class="roster">
           <div v-for="m in room.members" :key="m.id"><span>{{ m.name }}{{ m.id===me.id?'（我）':'' }}</span><strong>{{ m.id===room.host?'主持人':'观众' }}</strong>

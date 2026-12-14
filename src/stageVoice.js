@@ -1,15 +1,12 @@
 import { ref, watch, onBeforeUnmount } from 'vue';
 
-export function stageVoice(props, emit, ask) {
-  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+export function stageVoice(props, emit) {
   const peers = new Map();
   const listening = ref(false);
   const openingMic = ref(false);
-  const recording = ref(false);
-  const bilingual = ref(false);
   const speaking = ref(false);
   const audio = new Audio();
-  let stream, recognizer, utterance, closed = false;
+  let stream, utterance, closed = false;
   const notify = text => emit('notify',text);
   function stopSpeech() {
     if (utterance) window.speechSynthesis.cancel();
@@ -30,55 +27,6 @@ export function stageVoice(props, emit, ask) {
     line.onend = line.onerror = () => { if (line === utterance) stopSpeech(); };
     utterance = line;
     window.speechSynthesis.speak(line);
-  }
-  function stopRecognition() {
-    recognizer?.abort();
-    recognizer = null;
-    recording.value = false;
-  }
-  function recognize(callback) {
-    if (!Recognition) return notify('此浏览器不支持语音识别，可使用文字输入');
-    if (recognizer) return stopRecognition();
-    const rec = new Recognition();
-    recognizer = rec;
-    rec.lang = 'zh-CN';
-    rec.continuous = !callback;
-    rec.onresult = async e => {
-      for (let i=e.resultIndex;i<e.results.length;i++) {
-        const text = e.results[i][0].transcript;
-        if (rec !== recognizer || !e.results[i].isFinal) continue;
-        if (callback) return callback(text);
-        props.send('caption',text);
-        if (bilingual.value) {
-          const result = await ask('translate',text);
-          if (rec !== recognizer) return;
-          if (result.failed) {
-            bilingual.value = false;
-            notify('英文翻译暂不可用，已切回中文字幕');
-          } else props.send('translation',{text,english:result.text});
-        }
-      }
-    };
-    rec.onerror = e => {
-      if (rec !== recognizer || e.error === 'no-speech') return;
-      stopRecognition();
-      notify('语音识别中断，请检查麦克风权限和识别服务');
-    };
-    rec.onend = () => {
-      if (rec !== recognizer) return;
-      if (!callback && stream) startRecognition();
-      else stopRecognition();
-    };
-    function startRecognition() {
-      try {
-        rec.start();
-        recording.value = true;
-      } catch {
-        stopRecognition();
-        notify('语音识别暂不可用');
-      }
-    }
-    startRecognition();
   }
   const send = (to,signal) => props.send('signal',{to,signal});
   async function signal({from,signal}) {
@@ -121,7 +69,6 @@ export function stageVoice(props, emit, ask) {
     }
   });
   function stop() {
-    stopRecognition();
     stream?.getTracks().forEach(track => track.stop());
     stream = null;
     audio.srcObject = null;
@@ -151,12 +98,11 @@ export function stageVoice(props, emit, ask) {
     } finally {
       openingMic.value = false;
     }
-    if (Recognition) recognize();
   }
   watch(()=>props.room.mic,active => {
     if (!active) stop();
-    else { stopSpeech(); if (!stream) stopRecognition(); }
+    else stopSpeech();
   });
   onBeforeUnmount(()=>{ closed = true; stop(); stopSpeech(); });
-  return { signal, mic, openingMic, listen, listening, speak, speaking, stopSpeech, recognize, recording, bilingual, stop };
+  return { signal, mic, openingMic, listen, listening, speak, speaking, stopSpeech, stop };
 }

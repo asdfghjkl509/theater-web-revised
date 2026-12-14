@@ -9,14 +9,14 @@ export const moods = ['思念','温暖','悲伤','希望','感动'];
 
 // Seconds in the live recording. Dialogue and curtain calls have no song title.
 export const cues = [
-  { at:0, title:'《阻击战》', rhythm:true },
-  { at:87, title:'《较量》', rhythm:true },
+  { at:0, title:'《阻击战》' },
+  { at:87, title:'《较量》' },
   { at:158, title:'《我有一把枪》' },
   { at:214, title:'《伏冰卧雪》', note:'短过场 · 待核' },
   { at:224, title:'《奔涌》' },
   { at:287, title:'《家书》', quiet:true },
   { at:429, title:'返场过渡', speech:true },
-  { at:442, title:'《过江》', rhythm:true },
+  { at:442, title:'《过江》' },
   { at:590, title:'谢幕与演员介绍', speech:true },
   { at:749, title:'致敬与献花', speech:true },
   { at:900, title:'全场合影', speech:true },

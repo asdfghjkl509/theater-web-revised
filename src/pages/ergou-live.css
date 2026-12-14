@@ -119,7 +119,7 @@ footer span{flex:1;text-align:center;color:var(--dim);letter-spacing:.1em}footer
 .roster small{margin-left:auto;font:inherit;color:inherit}
 .roster strong{font-weight:700;white-space:nowrap}
 .roster p{color:inherit;font:inherit}
-.rhythm button{padding:0;width:2.2em;height:2.2em}.wave{box-shadow:0 0 18px #ffa32788}.notice{position:fixed;left:50%;top:8%;transform:translateX(-50%);background:#451508;color:#ffe6bd;padding:.55em 1em;z-index:20;border:1px solid var(--gold)}
+.notice{position:fixed;left:50%;top:8%;transform:translateX(-50%);background:#451508;color:#ffe6bd;padding:.55em 1em;z-index:20;border:1px solid var(--gold)}
 /* Move the border highlight independently so the seating map and camera stay steady. */
 .paper,.player,.notice,.transport,.bottom,.controls,.tips,.messages p,.roster>div {
   animation:panel-in .48s cubic-bezier(.2,.75,.3,1) backwards;
@@ -192,11 +192,13 @@ input:not([type=range]):is(:hover,:focus),.transport select:is(:hover,:focus){bo
 .chat-card small{float:right;color:var(--dim)}
 .chat-card span{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;white-space:pre-line;color:#ffebcf;margin:.45em 0;line-height:1.6}
 .chat-card .card-question{color:var(--gold);font-weight:600;-webkit-line-clamp:2}
-.portrait{position:absolute;inset:0;display:flex;z-index:4;background:#17080177;padding:1em}
+.portrait{position:fixed;inset:0;margin:auto;width:min(94vw,36em);max-height:90dvh;border:0;padding:0;background:transparent;overflow:visible}
+.portrait::backdrop{background:#170801a6}
+.portrait[open]{display:block}
 .portrait>div{
   display:flex;
   flex-direction:column;
-  max-height:100%;
+  max-height:90dvh;
   min-width:0;
   width:min(100%,32em);
   margin:auto;
@@ -212,12 +214,20 @@ input:not([type=range]):is(:hover,:focus),.transport select:is(:hover,:focus){bo
   animation:panel-in .32s ease-out;
 }
 .profile-heading{display:flex;align-items:center;gap:.55em;margin-bottom:.5em;flex-wrap:wrap}
-.profile-body{overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
+.profile-body{min-height:0;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
 .portrait h2{margin-right:auto;color:#7e2f20;font-size:1.65em;letter-spacing:.13em;font-weight:700}
 .portrait small{color:#805532;display:block;padding-bottom:.65em;border-bottom:1px solid #976c3c66}
 .portrait button{font-size:.85em;color:#793424;background:#fff4db66;border-color:#9f744b88;white-space:nowrap}
 .portrait button:enabled:hover{background:#ffefd0;transform:none}
 .portrait p{margin-top:.65em;font-size:.95em;line-height:1.8}
-@media(max-width:640px){.modebar{gap:.3em;font-size:14px}.portrait{font-size:13px;padding:.45em}.portrait>div{padding:1.35em}.nowPlaying{margin-top:.7em}}
+@media(max-width:640px){.modebar{gap:.3em;font-size:14px}.portrait{font-size:15px}.portrait>div{padding:1.35em}.nowPlaying{margin-top:.7em}}
 
 .activity nav button{font-size:clamp(13px,1vw,18px);padding-inline:.2em}
+@media(max-width:640px){
+ .activity{min-width:0;padding:.75em}
+ .activity nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .activity nav button{white-space:normal}
+ .stats button,.controls input,.activity form input{min-width:0;max-width:100%}
+ .drawer{bottom:max(1em,env(safe-area-inset-bottom));max-height:85dvh}
+ .profile-heading{flex-shrink:0}
+}

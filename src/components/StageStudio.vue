@@ -5,7 +5,7 @@ import { cues } from '../ergouScore';
 import { notes } from '../stageNotes';
 import MemoryPages from './MemoryPages.vue';
 
-const props = defineProps(['room','me','node','time','state','ask','send','seat']);
+const props = defineProps(['room','me','node','time','state','ask','send','seat','reflection']);
 const emit = defineEmits(['save']);
 const dialog = ref();
 const mode = ref('');
@@ -32,12 +32,13 @@ const questions = computed(()=>{
   for (const item of rounds.value) list.push({to:'时空圆桌',question:item.question});
   return list;
 });
+const summary = computed(()=>props.reflection && props.state.summaryReflection===props.reflection ? props.state.summary : "");
 const memory = computed(()=>({
   name:props.me.name, seat:props.seat, time:props.time,
   date:new Date(props.room.ended || Date.now()).toLocaleDateString('zh-CN'),
   reactions:Object.entries(props.me.votes).map(([i,mood])=>({title:cues[i].title,mood})),
   questions:questions.value, rounds:rounds.value, letter:props.me.sent ? props.state.letter : '',
-  reply:props.state.reply, summary:props.state.summary, note:props.me.note,
+  reply:props.state.reply, summary:summary.value, note:props.reflection,
 }));
 function open(view) {
   error.value='';
@@ -70,17 +71,23 @@ async function generate() {
       if (!result.failed) director.value={...result,task,index};
     } else if (view==='round') {
       if (!question || cast.value.length<2) return;
-      result=await props.ask(view,question,[...cast.value],JSON.stringify(rounds.value.slice(-2)));
+      const previousQuestions=rounds.value.slice(-2).map(item=>item.question);
+      result=await props.ask(view,question,[...cast.value],JSON.stringify(previousQuestions));
       if (result.turns) {
-        props.state.rounds=[...rounds.value,{question,turns:result.turns,pages:result.pages}].slice(-30);
+        props.state.rounds=[...rounds.value,{question,turns:result.turns}].slice(-30);
         topic.value='';
         await nextTick();
         scrollConversation();
       }
     } else {
+      const reflection=props.reflection;
+      if (!reflection) return;
       const topics=questions.value.slice(-5).map(q=>q.to+' · '+q.question.slice(0,150));
-      result=await props.ask(view,'我的实际提问：'+topics.join('；'));
-      if (!result.failed) props.state.summary=result.text;
+      result=await props.ask(view,topics.join('；'),'','',reflection);
+      if (!result.failed) {
+        props.state.summary=result.text;
+        props.state.summaryReflection=reflection;
+      }
     }
     if (result.failed && view===mode.value) error.value=result.text;
   } finally { pending.value=''; }
@@ -105,7 +112,7 @@ defineExpose({open,memory});
             <select v-model="prompt" aria-label="导播任务" :disabled="!!pending"><option v-for="s in ['30 秒讲解','1 分钟深度讲解','课堂讨论问题','互动时机建议']" :key="s">{{s}}</option></select>
             <button class="primary" :disabled="!!pending" @click="generate">{{pending==='director'?'撰写中…':'生成提词'}}</button></div>
           <article v-if="director" class="script"><small>{{cues[director.index].title}} · {{director.task}}</small>
-            <p>{{director.text}}</p><small v-if="director.pages?.length">剧本整理稿检索页 · {{director.pages.join('、')}}</small>
+            <p>{{director.text}}</p>
             <button @click="send('card',{text:director.text,question:cues[director.index].title+' · '+director.task});dialog.close()">分享给全场</button>
           </article>
         </div>
@@ -121,7 +128,6 @@ defineExpose({open,memory});
           </div>
           <article v-for="(item,i) in rounds" :key="i"><h3>{{item.question}}</h3>
             <div v-for="turn in item.turns" :key="turn.name" class="speech"><b>{{turn.name.split('（')[0]}}</b><p>{{turn.text}}</p></div>
-            <small v-if="item.pages?.length">剧本整理稿检索页 · {{item.pages.join('、')}}</small>
           </article>
         </div>
         <form class="bar" @submit.prevent="generate">
@@ -132,7 +138,7 @@ defineExpose({open,memory});
       </template>
       <template v-else-if="mode==='memory'">
         <div class="scroll"><MemoryPages :memory="memory" /></div>
-        <div class="bar"><button :disabled="!!pending" @click="generate">{{pending==='memory'?'执笔中…':state.summary?'重写 AI 后记':'生成 AI 后记'}}</button>
+        <div class="bar"><small v-if="!reflection" class="memory-hint">写下观演感悟后即可生成 AI 后记。</small><button :disabled="!!pending || !reflection" @click="generate">{{pending==='memory'?'执笔中…':summary?'重写 AI 后记':'生成 AI 后记'}}</button>
           <button class="primary" :disabled="!!pending" @click="dialog.close();emit('save')">存入票夹</button></div>
       </template>
       <p v-if="error" role="alert">{{error}}</p>
@@ -154,7 +160,8 @@ h2{font-size:clamp(24px,5vw,34px);line-height:1.45;letter-spacing:.1em;margin:4p
 .studio button:enabled:hover,button[aria-pressed=true]{border-color:var(--gilt);background:#ce965027;color:var(--gilt)}
 .studio button:disabled{opacity:.5}
 .studio .close{position:absolute;top:14px;right:14px;border-radius:50%;font:25px/1 Arial;width:40px;min-height:40px;padding:0;background:#190908b3;border-color:#ffe0a87a}
-.scroll{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:20px var(--pad);scrollbar-color:#ad784d88 transparent}
+.memory-hint{flex-basis:100%}
+.scroll{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:20px var(--pad);scrollbar-color:#ad784d88 transparent}
 .bar,.line,.cue,.metrics{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .metrics{display:grid;grid-template-columns:repeat(3,1fr);padding-bottom:16px;border-bottom:1px solid var(--rule);font-size:14px;text-align:center}
 .metrics div+div{border-left:1px solid var(--rule)}
@@ -168,7 +175,7 @@ select{background:#331b15;padding-inline:8px}
 .bar button{flex:1;white-space:nowrap}
 form.bar small{width:100%;line-height:1.2}
 form.bar button{flex:none}
-input{min-width:0;flex:1;background:#170c0a}
+input{min-width:0;flex:1 1 9em;background:#170c0a}
 .studio .primary,.studio .primary:enabled:hover{color:#fff3db;background:linear-gradient(#b54428,#872416);border-color:#d2764f}
 article{margin-top:18px;padding-top:14px;border-top:1px solid var(--rule)}
 .script button{display:block;margin-top:10px}
